@@ -1,0 +1,180 @@
+"use client";
+
+import { use } from "react";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { DashboardLayout } from "@/components/dashboard-layout";
+import { TaskStatusBadge } from "@/components/task-status-badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { tasks } from "@/lib/data/tasks";
+import {
+  ArrowLeft,
+  Calendar,
+  ExternalLink,
+  CheckCircle,
+  Lock,
+} from "lucide-react";
+
+interface TaskPageProps {
+  params: Promise<{ taskId: string }>;
+}
+
+export default function TaskPage({ params }: TaskPageProps) {
+  const { taskId } = use(params);
+  const task = tasks.find((t) => t.id === taskId);
+
+  if (!task) {
+    notFound();
+  }
+
+  const isLocked = task.status === "locked";
+
+  return (
+    <DashboardLayout title={`Week ${task.week}`}>
+      <div className="max-w-4xl mx-auto">
+        <Link
+          href="/dashboard"
+          className="inline-flex items-center gap-2 text-muted-foreground hover:text-foreground transition-colors mb-6"
+        >
+          <ArrowLeft className="w-4 h-4" />
+          Back to Dashboard
+        </Link>
+
+        {isLocked ? (
+          <Card className="bg-card border-border text-center py-12">
+            <CardContent>
+              <div className="w-16 h-16 bg-muted rounded-full flex items-center justify-center mx-auto mb-4">
+                <Lock className="w-8 h-8 text-muted-foreground" />
+              </div>
+              <h2 className="text-xl font-semibold text-foreground mb-2">Task Locked</h2>
+              <p className="text-muted-foreground max-w-md mx-auto">
+                Complete the previous tasks and peer reviews to unlock this task.
+              </p>
+            </CardContent>
+          </Card>
+        ) : (
+          <div className="space-y-6">
+            {/* Header */}
+            <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
+              <div>
+                <div className="flex items-center gap-3 mb-2">
+                  <span className="text-sm font-medium text-muted-foreground bg-muted px-2 py-0.5 rounded">
+                    Week {task.week}
+                  </span>
+                  <TaskStatusBadge status={task.status} />
+                </div>
+                <h1 className="text-2xl sm:text-3xl font-bold text-foreground">{task.title}</h1>
+              </div>
+              {task.score !== undefined && (
+                <div className="text-right">
+                  <div className="text-3xl font-bold text-primary">{task.score}/10</div>
+                  <div className="text-sm text-muted-foreground">Your Score</div>
+                </div>
+              )}
+            </div>
+
+            {/* Deadline */}
+            <div className="flex items-center gap-2 text-muted-foreground">
+              <Calendar className="w-4 h-4" />
+              <span>Deadline: {new Date(task.deadline).toLocaleDateString("en-US", {
+                weekday: "long",
+                year: "numeric",
+                month: "long",
+                day: "numeric",
+              })}</span>
+            </div>
+
+            {/* Description */}
+            <Card className="bg-card border-border">
+              <CardHeader>
+                <CardTitle>Task Description</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="prose prose-invert max-w-none">
+                  {task.fullDescription.split("\n\n").map((paragraph, idx) => (
+                    <p key={idx} className="text-foreground/90 whitespace-pre-line mb-4 last:mb-0">
+                      {paragraph}
+                    </p>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* Resources */}
+            <Card className="bg-card border-border">
+              <CardHeader>
+                <CardTitle>Resources</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <ul className="space-y-2">
+                  {task.resources.map((resource) => (
+                    <li key={resource.url}>
+                      <a
+                        href={resource.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-2 text-primary hover:underline"
+                      >
+                        <ExternalLink className="w-4 h-4" />
+                        {resource.title}
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </CardContent>
+            </Card>
+
+            {/* Rubric */}
+            <Card className="bg-card border-border">
+              <CardHeader>
+                <CardTitle>Rubric Checklist</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <ul className="space-y-3">
+                  {task.rubric.map((item, idx) => (
+                    <li key={idx} className="flex items-start gap-3">
+                      <CheckCircle className="w-5 h-5 text-muted-foreground shrink-0 mt-0.5" />
+                      <span className="text-foreground/90">{item}</span>
+                    </li>
+                  ))}
+                </ul>
+              </CardContent>
+            </Card>
+
+            {/* Feedback (if reviewed) */}
+            {task.feedback && (
+              <Card className="bg-success/5 border-success/20">
+                <CardHeader>
+                  <CardTitle className="text-success">Peer Review Feedback</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <p className="text-foreground/90">{task.feedback}</p>
+                </CardContent>
+              </Card>
+            )}
+
+            {/* Actions */}
+            {task.status === "open" && (
+              <div className="flex gap-3">
+                <Button asChild size="lg" className="flex-1 sm:flex-none">
+                  <Link href={`/submit/${task.id}`}>Submit Work</Link>
+                </Button>
+              </div>
+            )}
+
+            {task.status === "submitted" && (
+              <Card className="bg-warning/5 border-warning/20">
+                <CardContent className="p-4">
+                  <p className="text-warning text-center">
+                    Your submission is pending peer review. Complete your peer reviews to help others!
+                  </p>
+                </CardContent>
+              </Card>
+            )}
+          </div>
+        )}
+      </div>
+    </DashboardLayout>
+  );
+}
