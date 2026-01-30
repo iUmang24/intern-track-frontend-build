@@ -1,194 +1,387 @@
 "use client";
 
-import React from "react"
-
-import { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { API_BASE_URL } from "@/lib/config";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Loader2, ArrowLeft, CheckCircle } from "lucide-react";
 
-const domains = [
-  "Frontend Development",
-  "Backend Development",
-  "Full Stack Development",
-  "Mobile Development",
-  "Data Science",
-  "UI/UX Design",
-];
-
-const skillLevels = [
-  { value: "beginner", label: "Beginner - Just starting out" },
-  { value: "intermediate", label: "Intermediate - Some experience" },
-  { value: "advanced", label: "Advanced - Comfortable building projects" },
-];
+/* ================= COMPONENT ================= */
 
 export default function ApplyPage() {
+  /* ---------- FORM STATE ---------- */
   const [formData, setFormData] = useState({
-    name: "",
+    full_name: "",
     email: "",
-    college: "",
-    domain: "",
-    skillLevel: "",
+    password: "",
+    confirm_password: "",
+    phone: "",
+    state: "",
+    college_id: "",
+    project_id: "",
+    program: "",
+    source: "",
   });
+
+  /* ---------- DROPDOWN DATA ---------- */
+  const [states, setStates] = useState<string[]>([]);
+  const [colleges, setColleges] = useState<any[]>([]);
+  const [projects, setProjects] = useState<any[]>([]);
+
+  /* ---------- UI STATE ---------- */
+  const [errors, setErrors] = useState<Record<string, string>>({});
   const [isLoading, setIsLoading] = useState(false);
   const [isSubmitted, setIsSubmitted] = useState(false);
-  const [errors, setErrors] = useState<Record<string, string>>({});
+
+  /* ---------- DERIVED STATE ---------- */
+  const selectedProject = projects.find(
+    (p) => String(p.id) === formData.project_id
+  );
+
+  /* ================= LOAD STATES ================= */
+
+  useEffect(() => {
+    fetch(`${API_BASE_URL}/states`)
+      .then((res) => res.json())
+      .then((json) => {
+        if (json.success) setStates(json.data);
+      })
+      .catch(console.error);
+  }, []);
+
+  /* ================= VALIDATION ================= */
 
   const validateForm = () => {
     const newErrors: Record<string, string> = {};
 
-    if (!formData.name.trim()) newErrors.name = "Name is required";
+    if (!formData.full_name.trim())
+      newErrors.full_name = "Name is required";
+
     if (!formData.email.trim()) {
       newErrors.email = "Email is required";
     } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email)) {
-      newErrors.email = "Please enter a valid email";
+      newErrors.email = "Enter a valid email";
     }
-    if (!formData.college.trim()) newErrors.college = "College/University is required";
-    if (!formData.domain) newErrors.domain = "Please select a domain";
-    if (!formData.skillLevel) newErrors.skillLevel = "Please select your skill level";
+
+    if (!formData.password) {
+      newErrors.password = "Password is required";
+    } else if (formData.password.length < 8) {
+      newErrors.password = "Minimum 8 characters required";
+    }
+
+    if (formData.password !== formData.confirm_password) {
+      newErrors.confirm_password = "Passwords do not match";
+    }
+
+    if (!formData.phone) {
+      newErrors.phone = "Contact number is required";
+    } else if (!/^[6-9]\d{9}$/.test(formData.phone)) {
+      newErrors.phone = "Enter a valid 10-digit Indian mobile number";
+    }
+
+    if (!formData.state) newErrors.state = "State is required";
+    if (!formData.college_id) newErrors.college_id = "College is required";
+    if (!formData.project_id) newErrors.project_id = "Project is required";
 
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
   };
 
+  /* ================= SUBMIT ================= */
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-
     if (!validateForm()) return;
 
     setIsLoading(true);
-    // Simulate API call
-    await new Promise((resolve) => setTimeout(resolve, 1500));
+
+    const res = await fetch(`${API_BASE_URL}/students`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(formData),
+    });
+
+    const json = await res.json();
     setIsLoading(false);
-    setIsSubmitted(true);
+
+    if (json.success) {
+      setIsSubmitted(true);
+    } else {
+      alert(json.message || "Something went wrong");
+    }
   };
+
+  /* ================= SUCCESS ================= */
 
   if (isSubmitted) {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center px-4">
-        <Card className="w-full max-w-md bg-card border-border text-center">
+        <Card className="w-full max-w-md text-center">
           <CardContent className="pt-10 pb-8">
-            <div className="w-16 h-16 bg-success/10 rounded-full flex items-center justify-center mx-auto mb-6">
-              <CheckCircle className="w-8 h-8 text-success" />
-            </div>
-            <h2 className="text-2xl font-bold text-foreground mb-2">Application Submitted!</h2>
+            <CheckCircle className="w-16 h-16 text-green-500 mx-auto mb-4" />
+            <h2 className="text-2xl font-bold mb-2">
+              Application Submitted!
+            </h2>
             <p className="text-muted-foreground mb-6">
-              Thank you for applying to InternTrack. We{"'"}ll review your application and get back to you within 48
-              hours.
+              Your account is created. Proceed to payment.
             </p>
-            <div className="space-y-3">
-              <Button asChild className="w-full">
-                <Link href="/login">Go to Login</Link>
-              </Button>
-              <Button variant="outline" asChild className="w-full bg-transparent">
-                <Link href="/">Back to Home</Link>
-              </Button>
-            </div>
+            <Button asChild className="w-full">
+              <Link href="/payment">Continue to Payment</Link>
+            </Button>
           </CardContent>
         </Card>
       </div>
     );
   }
 
+  /* ================= FORM ================= */
+
   return (
     <div className="min-h-screen bg-background py-12 px-4">
       <div className="w-full max-w-lg mx-auto">
         <Link
           href="/"
-          className="inline-flex items-center gap-2 text-muted-foreground hover:text-foreground transition-colors mb-8"
+          className="inline-flex items-center gap-2 text-muted-foreground hover:text-foreground mb-8"
         >
           <ArrowLeft className="w-4 h-4" />
           Back to Home
         </Link>
 
-        <Card className="bg-card border-border">
+        <Card>
           <CardHeader>
-            <div className="w-12 h-12 bg-primary rounded-lg flex items-center justify-center mb-4">
-              <span className="text-primary-foreground font-bold">IT</span>
-            </div>
-            <CardTitle className="text-2xl text-foreground">Apply for Internship</CardTitle>
-            <CardDescription>
-              Fill out the form below to apply for our virtual internship program. No experience required!
-            </CardDescription>
+            <CardTitle className="text-2xl">Apply for Internship</CardTitle>
+            <CardDescription>Fill out the form below</CardDescription>
           </CardHeader>
+
           <CardContent>
             <form onSubmit={handleSubmit} className="space-y-5">
-              <div className="space-y-2">
-                <Label htmlFor="name">Full Name</Label>
+
+              {/* Full Name */}
+              <div>
+                <Label>Full Name</Label>
                 <Input
-                  id="name"
-                  placeholder="John Doe"
-                  value={formData.name}
-                  onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                  className="bg-secondary border-border"
+                  value={formData.full_name}
+                  onChange={(e) =>
+                    setFormData({ ...formData, full_name: e.target.value })
+                  }
                 />
-                {errors.name && <p className="text-xs text-destructive">{errors.name}</p>}
+                {errors.full_name && (
+                  <p className="text-xs text-destructive">{errors.full_name}</p>
+                )}
               </div>
 
-              <div className="space-y-2">
-                <Label htmlFor="email">Email Address</Label>
+              {/* Email */}
+              <div>
+                <Label>Email</Label>
                 <Input
-                  id="email"
                   type="email"
-                  placeholder="you@example.com"
                   value={formData.email}
-                  onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                  className="bg-secondary border-border"
+                  onChange={(e) =>
+                    setFormData({ ...formData, email: e.target.value })
+                  }
                 />
-                {errors.email && <p className="text-xs text-destructive">{errors.email}</p>}
+                {errors.email && (
+                  <p className="text-xs text-destructive">{errors.email}</p>
+                )}
               </div>
 
-              <div className="space-y-2">
-                <Label htmlFor="college">College / University</Label>
+              {/* Password */}
+              <div>
+                <Label>Password</Label>
                 <Input
-                  id="college"
-                  placeholder="Tech University"
-                  value={formData.college}
-                  onChange={(e) => setFormData({ ...formData, college: e.target.value })}
-                  className="bg-secondary border-border"
+                  type="password"
+                  value={formData.password}
+                  onChange={(e) =>
+                    setFormData({ ...formData, password: e.target.value })
+                  }
                 />
-                {errors.college && <p className="text-xs text-destructive">{errors.college}</p>}
+                {errors.password && (
+                  <p className="text-xs text-destructive">{errors.password}</p>
+                )}
               </div>
 
-              <div className="space-y-2">
-                <Label>Preferred Domain</Label>
-                <Select value={formData.domain} onValueChange={(value) => setFormData({ ...formData, domain: value })}>
-                  <SelectTrigger className="bg-secondary border-border">
-                    <SelectValue placeholder="Select a domain" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {domains.map((domain) => (
-                      <SelectItem key={domain} value={domain}>
-                        {domain}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                {errors.domain && <p className="text-xs text-destructive">{errors.domain}</p>}
+              {/* Confirm Password */}
+              <div>
+                <Label>Confirm Password</Label>
+                <Input
+                  type="password"
+                  value={formData.confirm_password}
+                  onChange={(e) =>
+                    setFormData({
+                      ...formData,
+                      confirm_password: e.target.value,
+                    })
+                  }
+                />
+                {errors.confirm_password && (
+                  <p className="text-xs text-destructive">
+                    {errors.confirm_password}
+                  </p>
+                )}
               </div>
 
-              <div className="space-y-2">
-                <Label>Skill Level</Label>
+              {/* Contact Number */}
+              <div>
+                <Label>Contact Number</Label>
+                <Input
+                  type="tel"
+                  placeholder="10-digit mobile number"
+                  value={formData.phone}
+                  onChange={(e) =>
+                    setFormData({
+                      ...formData,
+                      phone: e.target.value.replace(/\D/g, ""),
+                    })
+                  }
+                  maxLength={10}
+                />
+                {errors.phone && (
+                  <p className="text-xs text-destructive">{errors.phone}</p>
+                )}
+              </div>
+
+              {/* State */}
+              <div>
+                <Label>State</Label>
                 <Select
-                  value={formData.skillLevel}
-                  onValueChange={(value) => setFormData({ ...formData, skillLevel: value })}
+                  value={formData.state}
+                  onValueChange={async (value) => {
+                    setFormData({
+                      ...formData,
+                      state: value,
+                      college_id: "",
+                      project_id: "",
+                    });
+
+                    setColleges([]);
+                    setProjects([]);
+
+                    const res = await fetch(
+                      `${API_BASE_URL}/colleges?state=${encodeURIComponent(
+                        value
+                      )}`
+                    );
+                    const json = await res.json();
+
+                    if (json.success) setColleges(json.data);
+                  }}
                 >
-                  <SelectTrigger className="bg-secondary border-border">
-                    <SelectValue placeholder="Select your skill level" />
+                  <SelectTrigger>
+                    <SelectValue placeholder="Select State" />
                   </SelectTrigger>
                   <SelectContent>
-                    {skillLevels.map((level) => (
-                      <SelectItem key={level.value} value={level.value}>
-                        {level.label}
+                    {states.map((s) => (
+                      <SelectItem key={s} value={s}>
+                        {s}
                       </SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
-                {errors.skillLevel && <p className="text-xs text-destructive">{errors.skillLevel}</p>}
+                {errors.state && (
+                  <p className="text-xs text-destructive">{errors.state}</p>
+                )}
+              </div>
+
+              {/* College */}
+              <div>
+                <Label>College</Label>
+                <Select
+                  value={formData.college_id}
+                  onValueChange={async (value) => {
+                    setFormData({
+                      ...formData,
+                      college_id: value,
+                      project_id: "",
+                    });
+
+                    const res = await fetch(
+                      `${API_BASE_URL}/projects?id=${value}`
+                    );
+                    const json = await res.json();
+
+                    if (json.success) setProjects(json.data);
+                  }}
+                  disabled={!formData.state}
+                >
+                  <SelectTrigger>
+                    <SelectValue placeholder="Select College" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {colleges.map((c) => (
+                      <SelectItem key={c.id} value={String(c.id)}>
+                        {c.colleges}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                {errors.college_id && (
+                  <p className="text-xs text-destructive">
+                    {errors.college_id}
+                  </p>
+                )}
+              </div>
+
+              {/* Project */}
+              <div>
+                <Label>Project</Label>
+                <Select
+                  value={formData.project_id}
+                  onValueChange={(value) =>
+                    setFormData({ ...formData, project_id: value })
+                  }
+                  disabled={!formData.college_id}
+                >
+                  <SelectTrigger>
+                    <SelectValue placeholder="Select Project" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {projects.map((p) => (
+                      <SelectItem key={p.id} value={String(p.id)}>
+                        {p.title}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                {errors.project_id && (
+                  <p className="text-xs text-destructive">
+                    {errors.project_id}
+                  </p>
+                )}
+              </div>
+
+              {/* Project Description (CONDITIONAL) */}
+              {selectedProject?.description && (
+                <div className="text-sm text-muted-foreground">
+                  <Label>Description</Label>
+                  <p className="mt-1">{selectedProject.description}</p>
+                </div>
+              )}
+
+              {/* Source */}
+              <div>
+                <Label>How did you hear about us?</Label>
+                <Input
+                  value={formData.source}
+                  onChange={(e) =>
+                    setFormData({ ...formData, source: e.target.value })
+                  }
+                />
               </div>
 
               <Button type="submit" className="w-full" disabled={isLoading}>
@@ -202,13 +395,6 @@ export default function ApplyPage() {
                 )}
               </Button>
             </form>
-
-            <div className="mt-6 text-center text-sm text-muted-foreground">
-              Already have an account?{" "}
-              <Link href="/login" className="text-primary hover:underline">
-                Login
-              </Link>
-            </div>
           </CardContent>
         </Card>
       </div>
