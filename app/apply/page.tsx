@@ -20,7 +20,14 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Loader2, ArrowLeft, CheckCircle } from "lucide-react";
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Loader2, ArrowLeft } from "lucide-react";
 
 /* ================= COMPONENT ================= */
 
@@ -47,9 +54,9 @@ export default function ApplyPage() {
   /* ---------- UI STATE ---------- */
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [isLoading, setIsLoading] = useState(false);
-  const [isSubmitted, setIsSubmitted] = useState(false);
+  const [showDisclaimer, setShowDisclaimer] = useState(false);
 
-  /* ---------- DERIVED STATE ---------- */
+  /* ---------- DERIVED ---------- */
   const selectedProject = projects.find(
     (p) => String(p.id) === formData.project_id
   );
@@ -61,8 +68,7 @@ export default function ApplyPage() {
       .then((res) => res.json())
       .then((json) => {
         if (json.success) setStates(json.data);
-      })
-      .catch(console.error);
+      });
   }, []);
 
   /* ================= VALIDATION ================= */
@@ -79,21 +85,14 @@ export default function ApplyPage() {
       newErrors.email = "Enter a valid email";
     }
 
-    if (!formData.password) {
-      newErrors.password = "Password is required";
-    } else if (formData.password.length < 8) {
+    if (!formData.password || formData.password.length < 8)
       newErrors.password = "Minimum 8 characters required";
-    }
 
-    if (formData.password !== formData.confirm_password) {
+    if (formData.password !== formData.confirm_password)
       newErrors.confirm_password = "Passwords do not match";
-    }
 
-    if (!formData.phone) {
-      newErrors.phone = "Contact number is required";
-    } else if (!/^[6-9]\d{9}$/.test(formData.phone)) {
-      newErrors.phone = "Enter a valid 10-digit Indian mobile number";
-    }
+    if (!/^[6-9]\d{9}$/.test(formData.phone))
+      newErrors.phone = "Enter valid Indian mobile number";
 
     if (!formData.state) newErrors.state = "State is required";
     if (!formData.college_id) newErrors.college_id = "College is required";
@@ -103,61 +102,53 @@ export default function ApplyPage() {
     return Object.keys(newErrors).length === 0;
   };
 
-  /* ================= SUBMIT ================= */
+  /* ================= FINAL SUBMIT ================= */
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!validateForm()) return;
-
+  const submitStudent = async () => {
     setIsLoading(true);
 
     const res = await fetch(`${API_BASE_URL}/students`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
+      credentials: "include",
       body: JSON.stringify(formData),
     });
 
     const json = await res.json();
     setIsLoading(false);
+    setShowDisclaimer(false);
 
     if (json.success) {
-      setIsSubmitted(true);
+      localStorage.setItem("access_token", json.data.accessToken);
+
+      // auto logout after token expiry
+      setTimeout(() => {
+        localStorage.removeItem("access_token");
+        window.location.href = "/login";
+      }, json.data.expiresIn * 1000);
+
+      window.location.href = "/dashboard";
     } else {
       alert(json.message || "Something went wrong");
     }
   };
 
-  /* ================= SUCCESS ================= */
+  /* ================= FORM SUBMIT ================= */
 
-  if (isSubmitted) {
-    return (
-      <div className="min-h-screen bg-background flex items-center justify-center px-4">
-        <Card className="w-full max-w-md text-center">
-          <CardContent className="pt-10 pb-8">
-            <CheckCircle className="w-16 h-16 text-green-500 mx-auto mb-4" />
-            <h2 className="text-2xl font-bold mb-2">
-              Application Submitted!
-            </h2>
-            <p className="text-muted-foreground mb-6">
-              Your account is created. Proceed to payment.
-            </p>
-            <Button asChild className="w-full">
-              <Link href="/payment">Continue to Payment</Link>
-            </Button>
-          </CardContent>
-        </Card>
-      </div>
-    );
-  }
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!validateForm()) return;
+    setShowDisclaimer(true);
+  };
 
-  /* ================= FORM ================= */
+  /* ================= UI ================= */
 
   return (
     <div className="min-h-screen bg-background py-12 px-4">
       <div className="w-full max-w-lg mx-auto">
         <Link
           href="/"
-          className="inline-flex items-center gap-2 text-muted-foreground hover:text-foreground mb-8"
+          className="inline-flex items-center gap-2 text-muted-foreground mb-8"
         >
           <ArrowLeft className="w-4 h-4" />
           Back to Home
@@ -165,14 +156,14 @@ export default function ApplyPage() {
 
         <Card>
           <CardHeader>
-            <CardTitle className="text-2xl">Apply for Internship</CardTitle>
-            <CardDescription>Fill out the form below</CardDescription>
+            <CardTitle>Apply for Internship</CardTitle>
+            <CardDescription>Fill the details carefully</CardDescription>
           </CardHeader>
 
           <CardContent>
             <form onSubmit={handleSubmit} className="space-y-5">
 
-              {/* Full Name */}
+              {/* Name */}
               <div>
                 <Label>Full Name</Label>
                 <Input
@@ -211,9 +202,6 @@ export default function ApplyPage() {
                     setFormData({ ...formData, password: e.target.value })
                   }
                 />
-                {errors.password && (
-                  <p className="text-xs text-destructive">{errors.password}</p>
-                )}
               </div>
 
               {/* Confirm Password */}
@@ -229,19 +217,13 @@ export default function ApplyPage() {
                     })
                   }
                 />
-                {errors.confirm_password && (
-                  <p className="text-xs text-destructive">
-                    {errors.confirm_password}
-                  </p>
-                )}
               </div>
 
-              {/* Contact Number */}
+              {/* Phone */}
               <div>
                 <Label>Contact Number</Label>
                 <Input
-                  type="tel"
-                  placeholder="10-digit mobile number"
+                  maxLength={10}
                   value={formData.phone}
                   onChange={(e) =>
                     setFormData({
@@ -249,7 +231,6 @@ export default function ApplyPage() {
                       phone: e.target.value.replace(/\D/g, ""),
                     })
                   }
-                  maxLength={10}
                 />
                 {errors.phone && (
                   <p className="text-xs text-destructive">{errors.phone}</p>
@@ -268,17 +249,12 @@ export default function ApplyPage() {
                       college_id: "",
                       project_id: "",
                     });
-
-                    setColleges([]);
-                    setProjects([]);
-
                     const res = await fetch(
                       `${API_BASE_URL}/colleges?state=${encodeURIComponent(
                         value
                       )}`
                     );
                     const json = await res.json();
-
                     if (json.success) setColleges(json.data);
                   }}
                 >
@@ -293,9 +269,6 @@ export default function ApplyPage() {
                     ))}
                   </SelectContent>
                 </Select>
-                {errors.state && (
-                  <p className="text-xs text-destructive">{errors.state}</p>
-                )}
               </div>
 
               {/* College */}
@@ -304,20 +277,13 @@ export default function ApplyPage() {
                 <Select
                   value={formData.college_id}
                   onValueChange={async (value) => {
-                    setFormData({
-                      ...formData,
-                      college_id: value,
-                      project_id: "",
-                    });
-
+                    setFormData({ ...formData, college_id: value });
                     const res = await fetch(
                       `${API_BASE_URL}/projects?id=${value}`
                     );
                     const json = await res.json();
-
                     if (json.success) setProjects(json.data);
                   }}
-                  disabled={!formData.state}
                 >
                   <SelectTrigger>
                     <SelectValue placeholder="Select College" />
@@ -330,11 +296,6 @@ export default function ApplyPage() {
                     ))}
                   </SelectContent>
                 </Select>
-                {errors.college_id && (
-                  <p className="text-xs text-destructive">
-                    {errors.college_id}
-                  </p>
-                )}
               </div>
 
               {/* Project */}
@@ -345,7 +306,6 @@ export default function ApplyPage() {
                   onValueChange={(value) =>
                     setFormData({ ...formData, project_id: value })
                   }
-                  disabled={!formData.college_id}
                 >
                   <SelectTrigger>
                     <SelectValue placeholder="Select Project" />
@@ -358,46 +318,56 @@ export default function ApplyPage() {
                     ))}
                   </SelectContent>
                 </Select>
-                {errors.project_id && (
-                  <p className="text-xs text-destructive">
-                    {errors.project_id}
-                  </p>
-                )}
               </div>
 
-              {/* Project Description (CONDITIONAL) */}
               {selectedProject?.description && (
-                <div className="text-sm text-muted-foreground">
-                  <Label>Description</Label>
-                  <p className="mt-1">{selectedProject.description}</p>
-                </div>
+                <p className="text-sm text-muted-foreground">
+                  {selectedProject.description}
+                </p>
               )}
 
-              {/* Source */}
-              <div>
-                <Label>How did you hear about us?</Label>
-                <Input
-                  value={formData.source}
-                  onChange={(e) =>
-                    setFormData({ ...formData, source: e.target.value })
-                  }
-                />
-              </div>
-
-              <Button type="submit" className="w-full" disabled={isLoading}>
-                {isLoading ? (
-                  <>
-                    <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                    Submitting...
-                  </>
-                ) : (
-                  "Submit Application"
-                )}
+              <Button type="submit" className="w-full">
+                Submit Application
               </Button>
             </form>
           </CardContent>
         </Card>
       </div>
+
+      {/* ================= DISCLAIMER MODAL ================= */}
+
+      <Dialog open={showDisclaimer} onOpenChange={setShowDisclaimer}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Important Disclaimer</DialogTitle>
+          </DialogHeader>
+
+          <p className="text-sm text-muted-foreground">
+            By proceeding, you confirm that all the information provided is
+            accurate and belongs to you. This information will be used for
+            official communication and for issuing certificates after
+            successful completion of the internship. Any incorrect or
+            misleading information may result in account deactivation without
+            prior notice.
+          </p>
+
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowDisclaimer(false)}>
+              Cancel
+            </Button>
+            <Button onClick={submitStudent} disabled={isLoading}>
+              {isLoading ? (
+                <>
+                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                  Processing...
+                </>
+              ) : (
+                "I Confirm & Continue"
+              )}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
