@@ -10,7 +10,13 @@ import { internship } from "@/lib/data/user";
 import { Calendar, Target, Award, Clock } from "lucide-react";
 
 export default function DashboardPage() {
-  const { user } = useAuth();
+  const { user, authReady } = useAuth();
+
+  // ⛔ wait until auth system finishes checking session
+  if (!authReady) return null;
+
+  // ⛔ auth resolved but user not logged in → layout will redirect
+  if (!user) return null;
 
   const completedTasks = tasks.filter((t) => t.status === "reviewed").length;
   const submittedTasks = tasks.filter((t) => t.status === "submitted").length;
@@ -32,7 +38,7 @@ export default function DashboardPage() {
     },
     {
       label: "Current Week",
-      value: user?.currentWeek || 1,
+      value: user.currentWeek || 1,
       total: internship.totalWeeks,
       icon: Calendar,
       color: "text-info",
@@ -43,7 +49,7 @@ export default function DashboardPage() {
         tasks
           .filter((t) => t.score !== undefined)
           .reduce((sum, t) => sum + (t.score || 0), 0) /
-          (tasks.filter((t) => t.score !== undefined).length || 1),
+        (tasks.filter((t) => t.score !== undefined).length || 1),
       suffix: "/10",
       icon: Award,
       color: "text-primary",
@@ -56,7 +62,7 @@ export default function DashboardPage() {
         {/* Welcome Header */}
         <div>
           <h1 className="text-2xl sm:text-3xl font-bold text-foreground mb-2">
-            Welcome back, {user?.name?.split(" ")[0] || "Student"}!
+            Welcome back, {user.full_name.split(" ")[0]}!
           </h1>
           <p className="text-muted-foreground">
             {internship.name} - {internship.duration}
@@ -69,7 +75,10 @@ export default function DashboardPage() {
             <CardTitle className="text-lg">Your Progress</CardTitle>
           </CardHeader>
           <CardContent>
-            <ProgressBar value={user?.currentWeek || 1} max={internship.totalWeeks} />
+            <ProgressBar
+              value={user.currentWeek || 1}
+              max={internship.totalWeeks}
+            />
           </CardContent>
         </Card>
 
@@ -98,7 +107,9 @@ export default function DashboardPage() {
                         </span>
                       )}
                     </div>
-                    <div className="text-xs text-muted-foreground">{stat.label}</div>
+                    <div className="text-xs text-muted-foreground">
+                      {stat.label}
+                    </div>
                   </div>
                 </div>
               </CardContent>
@@ -106,7 +117,7 @@ export default function DashboardPage() {
           ))}
         </div>
 
-        {/* Current Task Highlight */}
+        {/* Current Task */}
         {currentTask && (
           <Card className="bg-primary/5 border-primary/20">
             <CardHeader>
@@ -123,7 +134,9 @@ export default function DashboardPage() {
 
         {/* All Tasks */}
         <div>
-          <h2 className="text-xl font-semibold text-foreground mb-4">All Tasks</h2>
+          <h2 className="text-xl font-semibold text-foreground mb-4">
+            All Tasks
+          </h2>
           <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
             {tasks.map((task) => (
               <TaskCard key={task.id} task={task} />

@@ -1,23 +1,43 @@
 "use client";
 
-import React from "react"
-
-import { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { useAuth } from "@/lib/auth-context";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import { Loader2, ArrowLeft } from "lucide-react";
+import { useAuth } from "@/lib/auth-context";
 
 export default function LoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
-  const { login, isLoading } = useAuth();
+  const { login, isLoading, authReady, user } = useAuth();
   const router = useRouter();
+
+  // 🔁 Already logged in → go to dashboard
+  useEffect(() => {
+    if (authReady && user) {
+      router.replace("/dashboard");
+    }
+  }, [authReady, user, router]);
+
+  // ⏳ Wait for auth system to finish checking session
+  if (!authReady) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <Loader2 className="w-8 h-8 animate-spin text-primary" />
+      </div>
+    );
+  }
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -29,10 +49,11 @@ export default function LoginPage() {
     }
 
     const success = await login(email, password);
+
     if (success) {
       router.push("/dashboard");
     } else {
-      setError("Invalid credentials. Please try again.");
+      setError("Invalid email or password");
     }
   };
 
@@ -41,49 +62,44 @@ export default function LoginPage() {
       <div className="w-full max-w-md">
         <Link
           href="/"
-          className="inline-flex items-center gap-2 text-muted-foreground hover:text-foreground transition-colors mb-8"
+          className="inline-flex items-center gap-2 text-muted-foreground hover:text-foreground mb-8"
         >
           <ArrowLeft className="w-4 h-4" />
           Back to Home
         </Link>
 
-        <Card className="bg-card border-border">
+        <Card>
           <CardHeader className="text-center">
-            <div className="w-12 h-12 bg-primary rounded-lg flex items-center justify-center mx-auto mb-4">
-              <span className="text-primary-foreground font-bold">IT</span>
-            </div>
-            <CardTitle className="text-2xl text-foreground">Welcome Back</CardTitle>
-            <CardDescription>Sign in to continue your internship journey</CardDescription>
+            <CardTitle className="text-2xl">Welcome Back</CardTitle>
+            <CardDescription>
+              Login to continue your internship journey
+            </CardDescription>
           </CardHeader>
+
           <CardContent>
             <form onSubmit={handleSubmit} className="space-y-4">
-              <div className="space-y-2">
-                <Label htmlFor="email">Email</Label>
+              <div>
+                <Label>Email</Label>
                 <Input
-                  id="email"
                   type="email"
-                  placeholder="you@example.com"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  required
-                  className="bg-secondary border-border"
                 />
               </div>
-              <div className="space-y-2">
-                <Label htmlFor="password">Password</Label>
+
+              <div>
+                <Label>Password</Label>
                 <Input
-                  id="password"
                   type="password"
-                  placeholder="Enter your password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  required
-                  className="bg-secondary border-border"
                 />
               </div>
 
               {error && (
-                <div className="text-sm text-destructive bg-destructive/10 px-3 py-2 rounded-md">{error}</div>
+                <div className="text-sm text-destructive bg-destructive/10 px-3 py-2 rounded">
+                  {error}
+                </div>
               )}
 
               <Button type="submit" className="w-full" disabled={isLoading}>
@@ -99,16 +115,10 @@ export default function LoginPage() {
             </form>
 
             <div className="mt-6 text-center text-sm text-muted-foreground">
-              Don{"'"}t have an account?{" "}
+              Don’t have an account?{" "}
               <Link href="/apply" className="text-primary hover:underline">
                 Apply Now
               </Link>
-            </div>
-
-            <div className="mt-4 p-3 bg-muted rounded-md">
-              <p className="text-xs text-muted-foreground text-center">
-                Demo: Enter any email and password to login
-              </p>
             </div>
           </CardContent>
         </Card>

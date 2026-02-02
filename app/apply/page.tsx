@@ -107,29 +107,26 @@ export default function ApplyPage() {
   const submitStudent = async () => {
     setIsLoading(true);
 
-    const res = await fetch(`${API_BASE_URL}/students`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      credentials: "include",
-      body: JSON.stringify(formData),
-    });
+    try {
+      const res = await fetch(`${API_BASE_URL}/students`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify(formData),
+      });
 
-    const json = await res.json();
-    setIsLoading(false);
-    setShowDisclaimer(false);
+      const json = await res.json();
 
-    if (json.success) {
-      localStorage.setItem("access_token", json.data.accessToken);
-
-      // auto logout after token expiry
-      setTimeout(() => {
-        localStorage.removeItem("access_token");
-        window.location.href = "/login";
-      }, json.data.expiresIn * 1000);
-
-      window.location.href = "/dashboard";
-    } else {
-      alert(json.message || "Something went wrong");
+      if (json.success) {
+        window.location.replace("/dashboard");
+      } else {
+        alert(json.message || "Something went wrong");
+      }
+    } catch (err) {
+      alert("Server error");
+    } finally {
+      setIsLoading(false);
+      setShowDisclaimer(false);
     }
   };
 
@@ -162,7 +159,6 @@ export default function ApplyPage() {
 
           <CardContent>
             <form onSubmit={handleSubmit} className="space-y-5">
-
               {/* Name */}
               <div>
                 <Label>Full Name</Label>
@@ -202,6 +198,9 @@ export default function ApplyPage() {
                     setFormData({ ...formData, password: e.target.value })
                   }
                 />
+                {errors.password && (
+                  <p className="text-xs text-destructive">{errors.password}</p>
+                )}
               </div>
 
               {/* Confirm Password */}
@@ -217,6 +216,11 @@ export default function ApplyPage() {
                     })
                   }
                 />
+                {errors.confirm_password && (
+                  <p className="text-xs text-destructive">
+                    {errors.confirm_password}
+                  </p>
+                )}
               </div>
 
               {/* Phone */}
@@ -269,6 +273,9 @@ export default function ApplyPage() {
                     ))}
                   </SelectContent>
                 </Select>
+                {errors.state && (
+                  <p className="text-xs text-destructive">{errors.state}</p>
+                )}
               </div>
 
               {/* College */}
@@ -296,6 +303,11 @@ export default function ApplyPage() {
                     ))}
                   </SelectContent>
                 </Select>
+                {errors.college_id && (
+                  <p className="text-xs text-destructive">
+                    {errors.college_id}
+                  </p>
+                )}
               </div>
 
               {/* Project */}
@@ -318,6 +330,11 @@ export default function ApplyPage() {
                     ))}
                   </SelectContent>
                 </Select>
+                {errors.project_id && (
+                  <p className="text-xs text-destructive">
+                    {errors.project_id}
+                  </p>
+                )}
               </div>
 
               {selectedProject?.description && (
@@ -343,16 +360,14 @@ export default function ApplyPage() {
           </DialogHeader>
 
           <p className="text-sm text-muted-foreground">
-            By proceeding, you confirm that all the information provided is
-            accurate and belongs to you. This information will be used for
-            official communication and for issuing certificates after
-            successful completion of the internship. Any incorrect or
-            misleading information may result in account deactivation without
-            prior notice.
+            By proceeding, you confirm that all the information provided is accurate and belongs to you. This information will be used for official communication and for issuing certificates after successful completion of the internship. Any incorrect or misleading information may result in account deactivation without prior notice.
           </p>
 
           <DialogFooter>
-            <Button variant="outline" onClick={() => setShowDisclaimer(false)}>
+            <Button
+              variant="outline"
+              onClick={() => setShowDisclaimer(false)}
+            >
               Cancel
             </Button>
             <Button onClick={submitStudent} disabled={isLoading}>

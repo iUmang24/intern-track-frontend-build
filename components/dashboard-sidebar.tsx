@@ -6,7 +6,6 @@ import { cn } from "@/lib/utils";
 import { useAuth } from "@/lib/auth-context";
 import {
   LayoutDashboard,
-  ListTodo,
   Users,
   Award,
   LogOut,
@@ -29,9 +28,8 @@ export function DashboardSidebar({ isOpen, onClose }: DashboardSidebarProps) {
   const pathname = usePathname();
   const { logout, user } = useAuth();
 
-  const handleLogout = () => {
-    logout();
-    window.location.href = "/";
+  const handleLogout = async () => {
+    await logout(); // 🔥 logout already redirects to /login
   };
 
   return (
@@ -56,9 +54,13 @@ export function DashboardSidebar({ isOpen, onClose }: DashboardSidebarProps) {
           <div className="flex items-center justify-between p-4 border-b border-sidebar-border">
             <Link href="/dashboard" className="flex items-center gap-2">
               <div className="w-8 h-8 bg-sidebar-primary rounded-lg flex items-center justify-center">
-                <span className="text-sidebar-primary-foreground font-bold text-sm">IT</span>
+                <span className="text-sidebar-primary-foreground font-bold text-sm">
+                  IT
+                </span>
               </div>
-              <span className="font-semibold text-sidebar-foreground">InternTrack</span>
+              <span className="font-semibold text-sidebar-foreground">
+                InternTrack
+              </span>
             </Link>
             <button
               type="button"
@@ -73,8 +75,12 @@ export function DashboardSidebar({ isOpen, onClose }: DashboardSidebarProps) {
           {/* User Info */}
           {user && (
             <div className="p-4 border-b border-sidebar-border">
-              <div className="text-sm font-medium text-sidebar-foreground">{user.name}</div>
-              <div className="text-xs text-sidebar-foreground/60">{user.domain}</div>
+              <div className="text-sm font-medium text-sidebar-foreground">
+                {user.full_name}
+              </div>
+              <div className="text-xs text-sidebar-foreground/60">
+                {user.program || user.email}
+              </div>
             </div>
           )}
 
@@ -82,7 +88,10 @@ export function DashboardSidebar({ isOpen, onClose }: DashboardSidebarProps) {
           <nav className="flex-1 p-4">
             <ul className="space-y-1">
               {navItems.map((item) => {
-                const isActive = pathname === item.href || pathname.startsWith(`${item.href}/`);
+                const isActive =
+                  pathname === item.href ||
+                  pathname.startsWith(`${item.href}/`);
+
                 return (
                   <li key={item.href}>
                     <Link
