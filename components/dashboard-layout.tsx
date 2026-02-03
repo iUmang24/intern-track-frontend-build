@@ -1,8 +1,6 @@
 "use client";
 
-import React from "react"
-
-import { useState, useEffect } from "react";
+import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth-context";
 import { DashboardSidebar } from "@/components/dashboard-sidebar";
@@ -16,35 +14,39 @@ interface DashboardLayoutProps {
 
 export function DashboardLayout({ children, title }: DashboardLayoutProps) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const { isAuthenticated, isLoading } = useAuth();
+  const { user, authReady } = useAuth();
   const router = useRouter();
 
   useEffect(() => {
-    if (!isLoading && !isAuthenticated) {
-      router.push("/login");
+    if (authReady && !user) {
+      router.replace("/login");
     }
-  }, [isAuthenticated, isLoading, router]);
+  }, [authReady, user, router]);
 
-  if (isLoading) {
+  // ⏳ Wait until auth system is fully ready
+  if (!authReady) {
     return (
-      <div className="min-h-screen bg-background flex items-center justify-center">
+      <div className="min-h-screen flex items-center justify-center">
         <Loader2 className="w-8 h-8 animate-spin text-primary" />
       </div>
     );
   }
 
-  if (!isAuthenticated) {
-    return (
-      <div className="min-h-screen bg-background flex items-center justify-center">
-        <Loader2 className="w-8 h-8 animate-spin text-primary" />
-      </div>
-    );
+  // 🚫 Auth resolved but user not logged in
+  if (!user) {
+    return null;
   }
 
   return (
     <div className="min-h-screen bg-background">
-      <DashboardSidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
-      <DashboardNavbar onMenuClick={() => setSidebarOpen(true)} title={title} />
+      <DashboardSidebar
+        isOpen={sidebarOpen}
+        onClose={() => setSidebarOpen(false)}
+      />
+      <DashboardNavbar
+        onMenuClick={() => setSidebarOpen(true)}
+        title={title}
+      />
       <main className="lg:pl-64">
         <div className="p-4 sm:p-6 lg:p-8">{children}</div>
       </main>
