@@ -7,9 +7,21 @@ import { TaskStatusBadge } from "@/components/task-status-badge";
 import type { Task } from "@/lib/data/tasks";
 import { Calendar, ArrowRight } from "lucide-react";
 
-interface TaskCardProps {
-  task: Task;
+export interface DashboardTask {
+  id: number;
+  week: number;
+  status: "open" | "submitted" | "reviewed" | "locked";
+  title: string;
+  description: string;
+  deadline: string;
+  score?: number;
 }
+
+interface TaskCardProps {
+  task: DashboardTask;
+}
+
+
 
 export function TaskCard({ task }: TaskCardProps) {
   const isAccessible = task.status !== "locked";

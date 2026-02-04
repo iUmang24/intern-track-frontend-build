@@ -1,26 +1,75 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { TaskCard } from "@/components/task-card";
 import { ProgressBar } from "@/components/progress-bar";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useAuth } from "@/lib/auth-context";
-import { tasks } from "@/lib/data/tasks";
-import { internship } from "@/lib/data/user";
+// import { tasks } from "@/lib/data/tasks";
+// import { internship } from "@/lib/data/user";
 import { Calendar, Target, Award, Clock } from "lucide-react";
+import { API_BASE_URL } from "@/lib/config";
 
 export default function DashboardPage() {
-  const { user, authReady } = useAuth();
+  const { user, authReady, accessToken } = useAuth();
+  const [dashboardData, setDashboardData] = useState<any>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    if (!authReady || !user || !accessToken) return;
+
+    const fetchDashboard = async () => {
+      try {
+        const res = await fetch(
+          `${API_BASE_URL}/students/dashboard`,
+          {
+            headers: {
+              Authorization: `Bearer ${accessToken}`,
+            },
+          }
+        );
+
+        const json = await res.json();
+
+        if (json.success) {
+          setDashboardData(json.data);
+        }
+      } catch (err) {
+        console.error("Dashboard API error", err);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchDashboard();
+  }, [authReady, user, accessToken]);
 
   // ⛔ wait until auth system finishes checking session
   if (!authReady) return null;
+  if (loading) return <div className="text-center p-6">Loading dashboard...</div>;
 
   // ⛔ auth resolved but user not logged in
   // redirect is handled by app/dashboard/layout.tsx
   if (!user) return null;
 
-  const completedTasks = tasks.filter((t) => t.status === "reviewed").length;
-  const submittedTasks = tasks.filter((t) => t.status === "submitted").length;
-  const currentTask = tasks.find((t) => t.status === "open");
+  const header = dashboardData?.header;
+  const statsApi = dashboardData?.stats;
+  const tasks = dashboardData?.tasks || [];
+  const currentTaskApi = dashboardData?.currentTask;
+
+  const completedTasks = statsApi?.completed_tasks ?? 0;
+  const submittedTasks = statsApi?.pending_review ?? 0;
+  const currentTask = currentTaskApi;
+
+  const mapTaskForCard = (task: any) => ({
+    id: task.student_task_id,
+    week: task.week_number,
+    status: task.status,
+    title: task.title,
+    description: task.description,
+    deadline: task.due_date,
+    score: task.score ?? 0,
+  });
 
   const stats = [
     {
@@ -38,18 +87,14 @@ export default function DashboardPage() {
     },
     {
       label: "Current Week",
-      value: user.currentWeek || 1,
-      total: internship.totalWeeks,
+      value: header?.current_week ?? 1,
+      total: header?.total_weeks ?? 1,
       icon: Calendar,
       color: "text-info",
     },
     {
       label: "Avg Score",
-      value:
-        tasks
-          .filter((t) => t.score !== undefined)
-          .reduce((sum, t) => sum + (t.score || 0), 0) /
-        (tasks.filter((t) => t.score !== undefined).length || 1),
+      value: statsApi?.avg_score ?? 0,
       suffix: "/10",
       icon: Award,
       color: "text-primary",
@@ -61,10 +106,10 @@ export default function DashboardPage() {
       {/* Welcome Header */}
       <div>
         <h1 className="text-2xl sm:text-3xl font-bold text-foreground mb-2">
-          Welcome back, {user.full_name.split(" ")[0]}!
+          Welcome back, {user.full_name}!
         </h1>
         <p className="text-muted-foreground">
-          {internship.name} - {internship.duration}
+          {header?.project_title} - {header?.total_weeks} Weeks
         </p>
       </div>
 
@@ -75,8 +120,8 @@ export default function DashboardPage() {
         </CardHeader>
         <CardContent>
           <ProgressBar
-            value={user.currentWeek || 1}
-            max={internship.totalWeeks}
+            value={header?.current_week ?? 1}
+            max={header?.total_weeks ?? 1}
           />
         </CardContent>
       </Card>
@@ -126,7 +171,7 @@ export default function DashboardPage() {
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <TaskCard task={currentTask} />
+            <TaskCard task={mapTaskForCard(currentTask)} />
           </CardContent>
         </Card>
       )}
@@ -137,8 +182,8 @@ export default function DashboardPage() {
           All Tasks
         </h2>
         <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {tasks.map((task) => (
-            <TaskCard key={task.id} task={task} />
+          {tasks.map((task: any) => (
+            <TaskCard key={task.student_task_id} task={mapTaskForCard(task)} />
           ))}
         </div>
       </div>
