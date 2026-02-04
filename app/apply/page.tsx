@@ -351,7 +351,7 @@ export default function ApplyPage() {
         </Card>
       </div>
 
-      {/* ================= DISCLAIMER MODAL ================= */}
+      {/* ================= DISCLAIMER MODAL ================= =*/}
 
       <Dialog open={showDisclaimer} onOpenChange={setShowDisclaimer}>
         <DialogContent>
