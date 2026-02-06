@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useAuth } from "@/lib/auth-context";
 import { API_BASE_URL } from "@/lib/config";
+import { hardLogout } from "@/lib/hardLogout";
 import {
   ArrowLeft,
   Calendar,
@@ -43,6 +44,12 @@ export default function TaskPage({ params }: TaskPageProps) {
             },
           }
         );
+
+        // 🔥 TOKEN EXPIRED
+        if (res.status === 401 || res.status === 403) {
+          hardLogout();
+          return false;
+        }
 
         if (!res.ok) {
           setTask(null);
@@ -210,16 +217,29 @@ export default function TaskPage({ params }: TaskPageProps) {
                 <CardTitle>Feedback</CardTitle>
               </CardHeader>
               <CardContent>
-                <p className="text-muted-foreground">
-                  {task.feedback || "No feedback yet. Complete and submit the task to receive evaluation."}
-                </p>
+                {task.feedback ? (
+                  <p
+                    className={`text-sm ${task.status === "rejected"
+                      ? "text-destructive"
+                      : "text-success"
+                      }`}
+                  >
+                    {task.feedback}
+                  </p>
+                ) : (
+                  <p className="text-sm text-muted-foreground">
+                    No feedback yet. Complete and submit the task to receive evaluation.
+                  </p>
+                )}
               </CardContent>
             </Card>
 
             {/* Actions */}
-            {task.status === "open" && (
+            {(task.status === "open" || task.status === "rejected") && (
               <Button asChild size="lg">
-                <Link href={`/submit/${task.id}`}>Submit Work</Link>
+                <Link href={`/submit/${task.id}`}>
+                  {task.status === "rejected" ? "Fix & Resubmit" : "Submit Work"}
+                </Link>
               </Button>
             )}
           </div>

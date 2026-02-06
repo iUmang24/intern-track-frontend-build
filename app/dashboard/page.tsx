@@ -9,6 +9,7 @@ import { useAuth } from "@/lib/auth-context";
 // import { internship } from "@/lib/data/user";
 import { Calendar, Target, Award, Clock } from "lucide-react";
 import { API_BASE_URL } from "@/lib/config";
+import { hardLogout } from "@/lib/hardLogout";
 
 export default function DashboardPage() {
   const { user, authReady, accessToken } = useAuth();
@@ -28,6 +29,12 @@ export default function DashboardPage() {
             },
           }
         );
+
+         // 🔥 TOKEN EXPIRED
+            if (res.status === 401 || res.status === 403) {
+              hardLogout();
+              return false;
+            }
 
         const json = await res.json();
 
@@ -162,19 +169,20 @@ export default function DashboardPage() {
       </div>
 
       {/* Current Task */}
-      {currentTask && (
-        <Card className="bg-primary/5 border-primary/20">
-          <CardHeader>
-            <CardTitle className="text-lg flex items-center gap-2">
-              <span className="w-2 h-2 bg-primary rounded-full animate-pulse" />
-              Current Task
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <TaskCard task={mapTaskForCard(currentTask)} />
-          </CardContent>
-        </Card>
-      )}
+      {currentTask && (currentTask.status === "open" ||
+        currentTask.status === "rejected") && (
+          <Card className="bg-primary/5 border-primary/20">
+            <CardHeader>
+              <CardTitle className="text-lg flex items-center gap-2">
+                <span className="w-2 h-2 bg-primary rounded-full animate-pulse" />
+                Current Task
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <TaskCard task={mapTaskForCard(currentTask)} />
+            </CardContent>
+          </Card>
+        )}
 
       {/* All Tasks */}
       <div>
