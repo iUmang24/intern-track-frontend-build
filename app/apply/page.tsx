@@ -44,6 +44,7 @@ export default function ApplyPage() {
     project_id: "",
     program: "",
     source: "",
+    github_username: "",
   });
 
   /* ---------- OTP STATE ---------- */
@@ -176,6 +177,16 @@ export default function ApplyPage() {
     if (!otpVerified)
       newErrors.email = "Verify your email first";
 
+    if (!formData.github_username)
+      newErrors.github_username = "GitHub username is required";
+
+    if (
+      formData.github_username &&
+      !/^[a-zA-Z0-9-]{1,39}$/.test(formData.github_username)
+    ) {
+      newErrors.github_username = "Invalid GitHub username";
+    }
+
     if (!formData.password || formData.password.length < 8)
       newErrors.password = "Minimum 8 characters required";
 
@@ -259,7 +270,7 @@ export default function ApplyPage() {
                     setFormData({ ...formData, full_name: e.target.value })
                   }
                 />
-                {errors.full_name && ( <p className="text-xs text-destructive">{errors.full_name}</p> )}
+                {errors.full_name && (<p className="text-xs text-destructive">{errors.full_name}</p>)}
               </div>
 
               {/* EMAIL + OTP */}
@@ -336,7 +347,27 @@ export default function ApplyPage() {
                     {otpSuccess}
                   </p>
                 )}
-                {errors.email && ( <p className="text-xs text-destructive">{errors.email}</p> )}
+                {errors.email && (<p className="text-xs text-destructive">{errors.email}</p>)}
+              </div>
+
+              {/* GITHUB USERNAME */}
+              <div>
+                <Label>GitHub Username</Label>
+                <Input
+                  placeholder="e.g. xyzabc"
+                  value={formData.github_username}
+                  onChange={(e) =>
+                    setFormData({
+                      ...formData,
+                      github_username: e.target.value.trim(),
+                    })
+                  }
+                />
+                {errors.github_username && (
+                  <p className="text-xs text-destructive">
+                    {errors.github_username}
+                  </p>
+                )}
               </div>
 
               {/* PASSWORD */}
@@ -349,7 +380,7 @@ export default function ApplyPage() {
                     setFormData({ ...formData, password: e.target.value })
                   }
                 />
-                {errors.password && ( <p className="text-xs text-destructive">{errors.password}</p> )}
+                {errors.password && (<p className="text-xs text-destructive">{errors.password}</p>)}
               </div>
 
               {/* CONFIRM */}
@@ -362,7 +393,7 @@ export default function ApplyPage() {
                     setFormData({ ...formData, confirm_password: e.target.value })
                   }
                 />
-                {errors.confirm_password && ( <p className="text-xs text-destructive"> {errors.confirm_password} </p> )}
+                {errors.confirm_password && (<p className="text-xs text-destructive"> {errors.confirm_password} </p>)}
               </div>
 
               {/* PHONE */}
@@ -378,7 +409,7 @@ export default function ApplyPage() {
                     })
                   }
                 />
-                {errors.phone && ( <p className="text-xs text-destructive">{errors.phone}</p> )}
+                {errors.phone && (<p className="text-xs text-destructive">{errors.phone}</p>)}
               </div>
 
               {/* STATE */}
@@ -402,7 +433,7 @@ export default function ApplyPage() {
                     ))}
                   </SelectContent>
                 </Select>
-                {errors.state && ( <p className="text-xs text-destructive">{errors.state}</p> )}
+                {errors.state && (<p className="text-xs text-destructive">{errors.state}</p>)}
               </div>
 
               {/* COLLEGE */}
@@ -428,7 +459,7 @@ export default function ApplyPage() {
                     ))}
                   </SelectContent>
                 </Select>
-                {errors.college_id && ( <p className="text-xs text-destructive"> {errors.college_id} </p> )}
+                {errors.college_id && (<p className="text-xs text-destructive"> {errors.college_id} </p>)}
               </div>
 
               {/* PROJECT */}
@@ -451,7 +482,7 @@ export default function ApplyPage() {
                     ))}
                   </SelectContent>
                 </Select>
-                {errors.project_id && ( <p className="text-xs text-destructive"> {errors.project_id} </p> )}
+                {errors.project_id && (<p className="text-xs text-destructive"> {errors.project_id} </p>)}
               </div>
 
               {selectedProject?.description && (

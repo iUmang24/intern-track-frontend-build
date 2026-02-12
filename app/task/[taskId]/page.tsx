@@ -155,18 +155,15 @@ export default function TaskPage({ params }: TaskPageProps) {
                 <CardTitle>Task Description</CardTitle>
               </CardHeader>
               <CardContent>
-                <div className="prose prose-invert max-w-none">
-                  {task.fullDescription
-                    .split("\n\n")
-                    .map((paragraph: string, idx: number) => (
-                      <p
-                        key={idx}
-                        className="text-foreground/90 whitespace-pre-line mb-4 last:mb-0"
-                      >
-                        {paragraph}
-                      </p>
-                    ))}
-                </div>
+                <div
+                  className="
+    prose prose-invert max-w-none
+    prose-ul:list-disc prose-ul:pl-6
+    prose-ol:list-decimal prose-ol:pl-6
+    prose-li:marker:text-muted-foreground
+  "
+                  dangerouslySetInnerHTML={{ __html: task.fullDescription }}
+                />
               </CardContent>
             </Card>
 
@@ -218,14 +215,35 @@ export default function TaskPage({ params }: TaskPageProps) {
               </CardHeader>
               <CardContent>
                 {task.feedback ? (
-                  <p
-                    className={`text-sm ${task.status === "rejected"
-                      ? "text-destructive"
-                      : "text-success"
+                  <div
+                    className={`rounded-md border p-4 ${task.status === "rejected"
+                        ? "border-destructive/30 bg-destructive/10"
+                        : "border-success/30 bg-success/10"
                       }`}
                   >
-                    {task.feedback}
-                  </p>
+                    <p
+                      className={`text-sm font-semibold mb-2 ${task.status === "rejected"
+                          ? "text-destructive"
+                          : "text-success"
+                        }`}
+                    >
+                      {/* {task.status === "rejected" ? "Feedback" : "Evaluation Result"} */}
+                    </p>
+
+                    <ul
+                      className={`list-disc pl-5 space-y-1 text-sm ${task.status === "rejected"
+                          ? "text-destructive"
+                          : "text-success"
+                        }`}
+                    >
+                      {task.feedback
+                        .replace("Verification failed:", "")
+                        .split(",")
+                        .map((msg: string, idx: number) => (
+                          <li key={idx}>{msg.trim()}</li>
+                        ))}
+                    </ul>
+                  </div>
                 ) : (
                   <p className="text-sm text-muted-foreground">
                     No feedback yet. Complete and submit the task to receive evaluation.

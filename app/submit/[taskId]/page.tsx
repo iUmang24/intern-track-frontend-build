@@ -43,6 +43,7 @@ export default function SubmitPage({ params }: SubmitPageProps) {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [isLoading, setIsLoading] = useState(false);
   const [isSubmitted, setIsSubmitted] = useState(false);
+  const [successMessage, setSuccessMessage] = useState<string>("");
 
   /* ================= FETCH TASK ================= */
 
@@ -74,6 +75,18 @@ export default function SubmitPage({ params }: SubmitPageProps) {
     fetchTask();
   }, [taskId, accessToken]);
 
+  useEffect(() => {
+    if (!task) return;
+
+    setFormData({
+      frontendRepo: task.frontend_repo || "",
+      backendRepo: task.backend_repo || "",
+      frontendLive: task.frontend_live_url || "",
+      backendLive: task.backend_live_url || "",
+      notes: task.submission_notes || "",
+    });
+  }, [task]);
+
   if (loadingTask) {
     return (
       <DashboardLayout title="Loading">
@@ -98,8 +111,13 @@ export default function SubmitPage({ params }: SubmitPageProps) {
   const validateForm = () => {
     const e: Record<string, string> = {};
 
-    if (!formData.frontendRepo && !formData.backendRepo) {
-      e.repo = "Provide at least one GitHub repository (frontend or backend). But both is recommended.";
+    // BOTH repos are required
+    if (!formData.frontendRepo) {
+      e.frontendRepo = "Frontend GitHub repository is required.";
+    }
+
+    if (!formData.backendRepo) {
+      e.backendRepo = "Backend GitHub repository is required.";
     }
 
     if (formData.frontendRepo && !formData.frontendRepo.includes("github.com")) {
@@ -108,6 +126,36 @@ export default function SubmitPage({ params }: SubmitPageProps) {
 
     if (formData.backendRepo && !formData.backendRepo.includes("github.com")) {
       e.backendRepo = "Invalid GitHub URL";
+    }
+
+    /* 🔴 WEEK 8 ONLY: LIVE URL VALIDATION */
+    if (task?.week === 8) {
+      if (!formData.frontendLive) {
+        e.frontendLive = "Frontend live URL is required for final submission.";
+      }
+
+      if (!formData.backendLive) {
+        e.backendLive = "Backend live URL is required for final submission.";
+      }
+
+      if (
+        formData.frontendLive &&
+        !formData.frontendLive.startsWith("http")
+      ) {
+        e.frontendLive = "Invalid frontend live URL";
+      }
+
+      if (
+        formData.backendLive &&
+        !formData.backendLive.startsWith("http")
+      ) {
+        e.backendLive = "Invalid backend live URL";
+      }
+    }
+
+    // Notes length
+    if (formData.notes && formData.notes.length > 1000) {
+      e.notes = "Notes must be under 1000 characters.";
     }
 
     setErrors(e);
@@ -143,7 +191,10 @@ export default function SubmitPage({ params }: SubmitPageProps) {
       );
 
       const json = await res.json();
-      if (json.success) setIsSubmitted(true);
+      if (json.success) {
+        setSuccessMessage(json.message || "Submission successful.");
+        setIsSubmitted(true);
+      }
       else setErrors({ submit: json.message });
     } catch {
       setErrors({ submit: "Submission failed" });
@@ -161,7 +212,7 @@ export default function SubmitPage({ params }: SubmitPageProps) {
           <CheckCircle className="w-12 h-12 mx-auto text-success mb-4" />
           <h2 className="text-xl font-bold mb-2">Submission Successful</h2>
           <p className="text-muted-foreground mb-6">
-            Your Week {task.week} submission has been received.
+            {successMessage}
           </p>
           <Button asChild>
             <Link href="/dashboard">Back to Dashboard</Link>
@@ -192,12 +243,18 @@ export default function SubmitPage({ params }: SubmitPageProps) {
             {/* 🔴 Rejection Message */}
             {task.status === "rejected" && task.feedback && (
               <div className="mb-4 rounded-md border border-destructive/30 bg-destructive/10 p-4">
-                <p className="text-sm font-semibold text-destructive mb-1">
+                <p className="text-sm font-semibold text-destructive mb-2">
                   Submission Rejected
                 </p>
-                <p className="text-sm text-destructive">
-                  {task.feedback}
-                </p>
+
+                <ul className="list-disc pl-5 space-y-1 text-sm text-destructive">
+                  {task.feedback
+                    .replace("Verification failed:", "")
+                    .split(",")
+                    .map((issue: string, idx: number) => (
+                      <li key={idx}>{issue.trim()}</li>
+                    ))}
+                </ul>
               </div>
             )}
             <form onSubmit={handleSubmit} className="space-y-5">
@@ -244,6 +301,9 @@ export default function SubmitPage({ params }: SubmitPageProps) {
                   }
                 />
               </div>
+              {errors.frontendLive && (
+                <p className="text-xs text-destructive">{errors.frontendLive}</p>
+              )}
 
               <div>
                 <Label>Backend Live URL (optional)</Label>
@@ -256,6 +316,10 @@ export default function SubmitPage({ params }: SubmitPageProps) {
                 />
               </div>
 
+              {errors.backendLive && (
+                <p className="text-xs text-destructive">{errors.backendLive}</p>
+              )}
+
               <div>
                 <Label>Additional Notes</Label>
                 <Textarea
@@ -267,7 +331,20 @@ export default function SubmitPage({ params }: SubmitPageProps) {
               </div>
 
               {errors.submit && (
-                <p className="text-sm text-destructive">{errors.submit}</p>
+                <div className="rounded-md border border-destructive/30 bg-destructive/10 p-4">
+                  <p className="text-sm font-semibold text-destructive mb-2">
+                    Submission Error
+                  </p>
+
+                  <ul className="list-disc pl-5 space-y-1 text-sm text-destructive">
+                    {errors.submit
+                      .replace("Verification failed:", "")
+                      .split(",")
+                      .map((msg, idx) => (
+                        <li key={idx}>{msg.trim()}</li>
+                      ))}
+                  </ul>
+                </div>
               )}
 
               {canSubmit ? (
