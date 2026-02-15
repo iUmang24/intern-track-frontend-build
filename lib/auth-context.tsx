@@ -11,6 +11,7 @@ type AuthContextType = {
   authReady: boolean;
   login: (email: string, password: string) => Promise<boolean>;
   logout: () => Promise<void>;
+  refreshUser: () => Promise<boolean>;
 };
 
 const AuthContext = createContext<AuthContextType | null>(null);
@@ -45,6 +46,13 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 
     setUser(json.data);
     return true;
+  };
+
+  /* ================= REFRESH USER (AFTER PAYMENT) ================= */
+
+  const refreshUser = async () => {
+    if (!accessToken) return false;
+    return await fetchProfile(accessToken);
   };
 
   /* ================= LOGIN ================= */
@@ -150,6 +158,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         authReady,
         login,
         logout,
+        refreshUser,
       }}
     >
       {children}

@@ -10,6 +10,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useAuth } from "@/lib/auth-context";
 import { API_BASE_URL } from "@/lib/config";
 import { hardLogout } from "@/lib/hardLogout";
+import { useRequireAuth } from "@/lib/useRequireAuth";
 import {
   ArrowLeft,
   Calendar,
@@ -28,6 +29,10 @@ export default function TaskPage({ params }: TaskPageProps) {
 
   const [task, setTask] = useState<any>(null);
   const [loading, setLoading] = useState(true);
+
+  const { canRender } = useRequireAuth();
+
+  if (!canRender) return null;
 
   /* ================= FETCH TASK ================= */
 
@@ -74,10 +79,11 @@ export default function TaskPage({ params }: TaskPageProps) {
     fetchTask();
   }, [authReady, accessToken, taskId]);
 
-  if (!authReady || loading) return null;
+  if (!canRender || loading) return null;
 
   if (!task) {
-    notFound();
+    hardLogout();
+    return false;
   }
 
   const isLocked = task.status === "locked";
@@ -217,14 +223,14 @@ export default function TaskPage({ params }: TaskPageProps) {
                 {task.feedback ? (
                   <div
                     className={`rounded-md border p-4 ${task.status === "rejected"
-                        ? "border-destructive/30 bg-destructive/10"
-                        : "border-success/30 bg-success/10"
+                      ? "border-destructive/30 bg-destructive/10"
+                      : "border-success/30 bg-success/10"
                       }`}
                   >
                     <p
                       className={`text-sm font-semibold mb-2 ${task.status === "rejected"
-                          ? "text-destructive"
-                          : "text-success"
+                        ? "text-destructive"
+                        : "text-success"
                         }`}
                     >
                       {/* {task.status === "rejected" ? "Feedback" : "Evaluation Result"} */}
@@ -232,8 +238,8 @@ export default function TaskPage({ params }: TaskPageProps) {
 
                     <ul
                       className={`list-disc pl-5 space-y-1 text-sm ${task.status === "rejected"
-                          ? "text-destructive"
-                          : "text-success"
+                        ? "text-destructive"
+                        : "text-success"
                         }`}
                     >
                       {task.feedback

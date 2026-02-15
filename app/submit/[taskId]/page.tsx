@@ -19,6 +19,7 @@ import {
 import { ArrowLeft, Loader2, CheckCircle } from "lucide-react";
 import { API_BASE_URL } from "@/lib/config";
 import { useAuth } from "@/lib/auth-context";
+import { useRequireAuth } from "@/lib/useRequireAuth";
 
 interface SubmitPageProps {
   params: Promise<{ taskId: string }>;
@@ -45,6 +46,10 @@ export default function SubmitPage({ params }: SubmitPageProps) {
   const [isSubmitted, setIsSubmitted] = useState(false);
   const [successMessage, setSuccessMessage] = useState<string>("");
 
+  const { canRender } = useRequireAuth();
+
+  if (!canRender) return null;
+
   /* ================= FETCH TASK ================= */
 
   useEffect(() => {
@@ -64,7 +69,11 @@ export default function SubmitPage({ params }: SubmitPageProps) {
         }
 
         const json = await res.json();
-        if (!json.success) return notFound();
+        if (!json.success) {
+          hardLogout();
+          router.replace("/login");
+          return;
+        }
         setTask(json.data);
       } catch {
         notFound();
@@ -97,7 +106,10 @@ export default function SubmitPage({ params }: SubmitPageProps) {
     );
   }
 
-  if (!task) notFound();
+  if (!task) {
+    hardLogout();
+    return false;
+  }
   if (task.status === "locked") {
     router.push("/dashboard");
     return null;

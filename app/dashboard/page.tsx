@@ -10,46 +10,107 @@ import { useAuth } from "@/lib/auth-context";
 import { Calendar, Target, Award, Clock } from "lucide-react";
 import { API_BASE_URL } from "@/lib/config";
 import { hardLogout } from "@/lib/hardLogout";
+import { useRequireAuth } from "@/lib/useRequireAuth";
+import { startPayment } from "@/lib/razorpay";
+import { toast } from "sonner";
 
 export default function DashboardPage() {
-  const { user, authReady, accessToken } = useAuth();
+  const { user, authReady, accessToken, refreshUser } = useAuth();
   const [dashboardData, setDashboardData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
+  const [paying, setPaying] = useState(false);
+
+  const [coupon, setCoupon] = useState("");
+  const [pricing, setPricing] = useState<{
+    originalAmount: number;
+    baseAmount: number;
+    gstAmount: number;
+    discountAmount: number;
+    finalAmount: number;
+  } | null>(null);
+
+  const [applyingCoupon, setApplyingCoupon] = useState(false);
+
+  const { canRender } = useRequireAuth();
+
+  if (!canRender) return null;
+
+  const fetchDashboard = async () => {
+    try {
+      const res = await fetch(
+        `${API_BASE_URL}/students/dashboard`,
+        {
+          headers: {
+            Authorization: `Bearer ${accessToken}`,
+          },
+        }
+      );
+
+      // 🔥 TOKEN EXPIRED
+      if (res.status === 401 || res.status === 403) {
+        hardLogout();
+        return false;
+      }
+
+      const json = await res.json();
+
+      if (json.success) {
+        setDashboardData(json.data);
+      }
+    } catch (err) {
+      console.error("Dashboard API error", err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const fetchBasePricing = async () => {
+    try {
+      const res = await fetch(`${API_BASE_URL}/payments/preview`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${accessToken}`,
+        },
+        body: JSON.stringify({
+          plan: activePlan,
+        }),
+      });
+
+      if (res.status === 401 || res.status === 403) {
+        hardLogout();
+        return;
+      }
+
+      const json = await res.json();
+      if (json.success) {
+        setPricing(json.data);
+      }
+    } catch (err) {
+      console.error("Failed to load pricing", err);
+    }
+  };
+
+   const header = dashboardData?.header;
+    const activePlan =
+  !user?.training_paid && header?.current_week >= 2
+    ? "training"
+    : user?.training_paid && !user?.certificate_paid
+      ? "certificate"
+      : null;
 
   useEffect(() => {
     if (!authReady || !user || !accessToken) return;
 
-    const fetchDashboard = async () => {
-      try {
-        const res = await fetch(
-          `${API_BASE_URL}/students/dashboard`,
-          {
-            headers: {
-              Authorization: `Bearer ${accessToken}`,
-            },
-          }
-        );
-
-         // 🔥 TOKEN EXPIRED
-            if (res.status === 401 || res.status === 403) {
-              hardLogout();
-              return false;
-            }
-
-        const json = await res.json();
-
-        if (json.success) {
-          setDashboardData(json.data);
-        }
-      } catch (err) {
-        console.error("Dashboard API error", err);
-      } finally {
-        setLoading(false);
-      }
-    };
-
     fetchDashboard();
   }, [authReady, user, accessToken]);
+
+  useEffect(() => {
+  if (!accessToken || !dashboardData) return;
+  if (!activePlan) return;
+
+  fetchBasePricing();
+}, [accessToken, dashboardData, activePlan]);
 
   // ⛔ wait until auth system finishes checking session
   if (!authReady) return null;
@@ -59,7 +120,7 @@ export default function DashboardPage() {
   // redirect is handled by app/dashboard/layout.tsx
   if (!user) return null;
 
-  const header = dashboardData?.header;
+  
   const statsApi = dashboardData?.stats;
   const tasks = dashboardData?.tasks || [];
   const currentTaskApi = dashboardData?.currentTask;
@@ -67,6 +128,8 @@ export default function DashboardPage() {
   const completedTasks = statsApi?.completed_tasks ?? 0;
   const submittedTasks = statsApi?.pending_review ?? 0;
   const currentTask = currentTaskApi;
+
+ 
 
   const mapTaskForCard = (task: any) => ({
     id: task.student_task_id,
@@ -108,12 +171,86 @@ export default function DashboardPage() {
     },
   ];
 
+  // 🔹 APPLY COUPON (PRICE PREVIEW ONLY)
+  const applyCoupon = async () => {
+    if (!coupon.trim()) {
+      toast.error("Enter a coupon code");
+      return;
+    }
+
+    try {
+
+      setApplyingCoupon(true);
+
+      const res = await fetch(`${API_BASE_URL}/payments/preview`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${accessToken}`,
+        },
+        body: JSON.stringify({
+          plan: activePlan,
+          coupon_code: coupon.trim(),
+        }),
+      });
+
+      if (res.status === 401 || res.status === 403) {
+        hardLogout();
+        return;
+      }
+
+      const json = await res.json();
+
+      if (!json.success) {
+        toast.error(json.message);
+        return;
+      }
+
+      setPricing({
+        originalAmount: json.data.originalAmount,
+        baseAmount: json.data.baseAmount,
+        gstAmount: json.data.gstAmount,
+        discountAmount: json.data.discountAmount,
+        finalAmount: json.data.finalAmount,
+      });
+
+      toast.success("Coupon applied");
+    } catch {
+      toast.error("Failed to apply coupon");
+    } finally {
+      setApplyingCoupon(false);
+    }
+  };
+
+  const handleTrainingPayment = async () => {
+    try {
+      setPaying(true);
+      await startPayment("training", accessToken!, coupon || undefined);
+
+      toast.success("Training unlocked");
+
+      await refreshUser();      // ✅ UPDATE AUTH USER
+      await fetchDashboard();   // ✅ UPDATE DASHBOARD DATA
+      await fetchBasePricing();
+
+    } catch (err: any) {
+      if (err.message === "SESSION_EXPIRED") return;
+      if (err.message === "PAYMENT_CANCELLED") {
+        toast.info("Payment cancelled");
+        return;
+      }
+      toast.error(err.message || "Payment failed");
+    } finally {
+      setPaying(false); // 🔄 STOP LOADING
+    }
+  };
+
   return (
     <div className="max-w-6xl mx-auto space-y-8">
       {/* Welcome Header */}
       <div>
         <h1 className="text-2xl sm:text-3xl font-bold text-foreground mb-2">
-          Welcome back, {user.full_name}!
+          Welcome, {user.full_name}!
         </h1>
         <p className="text-muted-foreground">
           {header?.project_title} - {header?.total_weeks} Weeks
@@ -132,6 +269,105 @@ export default function DashboardPage() {
           />
         </CardContent>
       </Card>
+
+      {/* 🔒 TRAINING PAYMENT BLOCK */}
+      {!user.training_paid && header?.current_week >= 2 && (
+        <Card className="border-warning/30 bg-warning/5">
+          <CardHeader>
+            <CardTitle className="text-warning">
+              Unlock Full Training
+            </CardTitle>
+          </CardHeader>
+
+          <CardContent className="space-y-4">
+
+            {/* INFO */}
+            <p className="text-sm text-muted-foreground">
+              Week 1 is free. Unlock weeks 2–8 with one-time payment.
+            </p>
+
+            {/* PRICE BREAKDOWN */}
+            {pricing && (
+              <div className="text-sm space-y-1">
+                <div className="flex justify-between">
+                  <span>Original Price</span>
+                  <span>₹{pricing.originalAmount.toFixed(2)}</span>
+                </div>
+
+                {pricing.discountAmount > 0 && (
+                  <div className="flex justify-between text-success">
+                    <span>Discount</span>
+                    <span>-₹{pricing.discountAmount.toFixed(2)}</span>
+                  </div>
+                )}
+
+                <div className="flex justify-between">
+                  <span>Subtotal</span>
+                  <span>₹{pricing.baseAmount.toFixed(2)}</span>
+                </div>
+
+                <div className="flex justify-between">
+                  <span>GST (18%)</span>
+                  <span>₹{pricing.gstAmount.toFixed(2)}</span>
+                </div>
+
+                <div className="flex justify-between font-semibold border-t pt-1">
+                  <span>Total Payable</span>
+                  <span>₹{pricing.finalAmount.toFixed(2)}</span>
+                </div>
+              </div>
+            )}
+
+            {/* COUPON */}
+            <div className="flex gap-2">
+              <input
+                value={coupon}
+                onChange={(e) => setCoupon(e.target.value)}
+                placeholder="Coupon code"
+                className="flex-1 px-3 py-2 border rounded-md text-sm"
+              />
+              <button
+                onClick={applyCoupon}
+                disabled={applyingCoupon}
+                className="px-3 py-2 border rounded-md text-sm"
+              >
+                {applyingCoupon ? "Applying..." : "Apply"}
+              </button>
+            </div>
+
+
+            {/* PAY BUTTON */}
+            <div className="flex justify-end">
+              <button
+                onClick={handleTrainingPayment}
+                disabled={paying || applyingCoupon || !pricing}
+                className={`
+            px-5 py-2 rounded-md font-medium flex items-center gap-2
+            ${paying
+                    ? "bg-warning/60 cursor-not-allowed"
+                    : "bg-warning text-warning-foreground"}
+          `}
+              >
+                {paying && (
+                  <span className="h-4 w-4 rounded-full border-2 border-white/60 border-t-transparent animate-spin" />
+                )}
+                {paying
+                  ? "Opening payment..."
+                  : pricing
+                    ? `Pay ₹${pricing.finalAmount.toFixed(2)}`
+                    : "Loading price..."
+                }
+
+              </button>
+            </div>
+
+            {/* FOOTER NOTE */}
+            <p className="text-xs text-muted-foreground">
+              * Invoice will be available after payment.
+            </p>
+          </CardContent>
+        </Card>
+      )}
 
       {/* Stats Grid */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
@@ -195,6 +431,50 @@ export default function DashboardPage() {
           ))}
         </div>
       </div>
+
+      {/* 🎓 CERTIFICATE PAYMENT */}
+      {header?.current_week === header?.total_weeks &&
+        user.training_paid &&
+        !user.certificate_paid && (
+          <Card className="border-success/30 bg-success/5">
+            <CardHeader>
+              <CardTitle className="text-success">
+                Get Your Certificate
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="flex items-center justify-between gap-4">
+              <p className="text-sm text-muted-foreground">
+                Pay ₹500 to download your internship certificate.
+              </p>
+
+              <button
+                onClick={async () => {
+                  try {
+                    await startPayment("certificate", accessToken!);
+                    toast.success("Certificate unlocked 🎓");
+                    window.location.reload();
+                  } catch (err: any) {
+                    if (err.message === "SESSION_EXPIRED") return;
+                    if (err.message === "PAYMENT_CANCELLED") {
+                      toast.info("Payment cancelled");
+                      return;
+                    }
+
+                    toast.error(err.message || "Payment failed");
+                  }
+                }}
+                className="px-4 py-2 rounded-md bg-success text-success-foreground font-medium"
+              >
+                Pay ₹500
+              </button>
+            </CardContent>
+          </Card>
+        )}
+
     </div>
+
+
   );
 }
+
+

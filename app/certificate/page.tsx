@@ -5,7 +5,7 @@ import { DashboardLayout } from "@/components/dashboard-layout";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { useAuth } from "@/lib/auth-context";
-import { internship } from "@/lib/data/user";
+// import { internship } from "@/lib/data/user";
 import { tasks } from "@/lib/data/tasks";
 import { Download, Award, Lock, Calendar, Star } from "lucide-react";
 
@@ -67,7 +67,7 @@ export default function CertificatePage() {
             Congratulations!
           </h1>
           <p className="text-muted-foreground">
-            You have successfully completed the {internship.name}.
+            {/* You have successfully completed the {internship.name}. */}
           </p>
         </div>
 
@@ -108,9 +108,9 @@ export default function CertificatePage() {
                 {/* Program */}
                 <div className="py-4">
                   <h3 className="text-xl sm:text-2xl font-semibold text-primary">
-                    {internship.name}
+                    {/* {internship.name} */}
                   </h3>
-                  <p className="text-muted-foreground">{internship.duration} Program</p>
+                  {/* <p className="text-muted-foreground">{internship.duration} Program</p> */}
                 </div>
 
                 {/* Score */}
