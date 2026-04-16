@@ -1,6 +1,14 @@
 import { cn } from "@/lib/utils";
 import type { TaskStatus } from "@/lib/data/tasks";
-import { Lock, Clock, Send, CheckCircle } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
+import {
+  Lock,
+  Clock,
+  Send,
+  CheckCircle,
+  XCircle,
+  HelpCircle,
+} from "lucide-react";
 
 interface TaskStatusBadgeProps {
   status: TaskStatus;
@@ -9,7 +17,7 @@ interface TaskStatusBadgeProps {
 
 const statusConfig: Record<
   TaskStatus,
-  { label: string; className: string; icon: typeof Lock }
+  { label: string; className: string; icon: LucideIcon }
 > = {
   locked: {
     label: "Locked",
@@ -31,10 +39,21 @@ const statusConfig: Record<
     className: "bg-success/10 text-success",
     icon: CheckCircle,
   },
+  rejected: {
+    label: "Rejected",
+    className: "bg-destructive/10 text-destructive",
+    icon: XCircle,
+  },
 };
 
 export function TaskStatusBadge({ status, className }: TaskStatusBadgeProps) {
-  const config = statusConfig[status];
+  const config =
+    statusConfig[status as keyof typeof statusConfig] ?? {
+      label: status,
+      className: "bg-muted text-muted-foreground",
+      icon: HelpCircle,
+    };
+
   const Icon = config.icon;
 
   return (

@@ -1,4 +1,13 @@
-export type TaskStatus = "locked" | "open" | "submitted" | "reviewed";
+// export type TaskStatus = "locked" | "open" | "submitted" | "reviewed" | "rejected";
+
+export type TaskStatus =
+  | "open"
+  | "submitted"
+  | "reviewed"
+  | "rejected"
+  | "locked"
+  | (string & {});
+
 
 export interface Task {
   id: string;

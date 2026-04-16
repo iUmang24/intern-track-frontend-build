@@ -9,6 +9,8 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useAuth } from "@/lib/auth-context";
 import { API_BASE_URL } from "@/lib/config";
+import { hardLogout } from "@/lib/hardLogout";
+import { useRequireAuth } from "@/lib/useRequireAuth";
 import {
   ArrowLeft,
   Calendar,
@@ -28,6 +30,10 @@ export default function TaskPage({ params }: TaskPageProps) {
   const [task, setTask] = useState<any>(null);
   const [loading, setLoading] = useState(true);
 
+  const { canRender } = useRequireAuth();
+
+  if (!canRender) return null;
+
   /* ================= FETCH TASK ================= */
 
   useEffect(() => {
@@ -43,6 +49,12 @@ export default function TaskPage({ params }: TaskPageProps) {
             },
           }
         );
+
+        // 🔥 TOKEN EXPIRED
+        if (res.status === 401 || res.status === 403) {
+          hardLogout();
+          return false;
+        }
 
         if (!res.ok) {
           setTask(null);
@@ -67,10 +79,11 @@ export default function TaskPage({ params }: TaskPageProps) {
     fetchTask();
   }, [authReady, accessToken, taskId]);
 
-  if (!authReady || loading) return null;
+  if (!canRender || loading) return null;
 
   if (!task) {
-    notFound();
+    hardLogout();
+    return false;
   }
 
   const isLocked = task.status === "locked";
@@ -148,18 +161,15 @@ export default function TaskPage({ params }: TaskPageProps) {
                 <CardTitle>Task Description</CardTitle>
               </CardHeader>
               <CardContent>
-                <div className="prose prose-invert max-w-none">
-                  {task.fullDescription
-                    .split("\n\n")
-                    .map((paragraph: string, idx: number) => (
-                      <p
-                        key={idx}
-                        className="text-foreground/90 whitespace-pre-line mb-4 last:mb-0"
-                      >
-                        {paragraph}
-                      </p>
-                    ))}
-                </div>
+                <div
+                  className="
+    prose prose-invert max-w-none
+    prose-ul:list-disc prose-ul:pl-6
+    prose-ol:list-decimal prose-ol:pl-6
+    prose-li:marker:text-muted-foreground
+  "
+                  dangerouslySetInnerHTML={{ __html: task.fullDescription }}
+                />
               </CardContent>
             </Card>
 
@@ -210,16 +220,50 @@ export default function TaskPage({ params }: TaskPageProps) {
                 <CardTitle>Feedback</CardTitle>
               </CardHeader>
               <CardContent>
-                <p className="text-muted-foreground">
-                  {task.feedback || "No feedback yet. Complete and submit the task to receive evaluation."}
-                </p>
+                {task.feedback ? (
+                  <div
+                    className={`rounded-md border p-4 ${task.status === "rejected"
+                      ? "border-destructive/30 bg-destructive/10"
+                      : "border-success/30 bg-success/10"
+                      }`}
+                  >
+                    <p
+                      className={`text-sm font-semibold mb-2 ${task.status === "rejected"
+                        ? "text-destructive"
+                        : "text-success"
+                        }`}
+                    >
+                      {/* {task.status === "rejected" ? "Feedback" : "Evaluation Result"} */}
+                    </p>
+
+                    <ul
+                      className={`list-disc pl-5 space-y-1 text-sm ${task.status === "rejected"
+                        ? "text-destructive"
+                        : "text-success"
+                        }`}
+                    >
+                      {task.feedback
+                        .replace("Verification failed:", "")
+                        .split(",")
+                        .map((msg: string, idx: number) => (
+                          <li key={idx}>{msg.trim()}</li>
+                        ))}
+                    </ul>
+                  </div>
+                ) : (
+                  <p className="text-sm text-muted-foreground">
+                    No feedback yet. Complete and submit the task to receive evaluation.
+                  </p>
+                )}
               </CardContent>
             </Card>
 
             {/* Actions */}
-            {task.status === "open" && (
+            {(task.status === "open" || task.status === "rejected") && (
               <Button asChild size="lg">
-                <Link href={`/submit/${task.id}`}>Submit Work</Link>
+                <Link href={`/submit/${task.id}`}>
+                  {task.status === "rejected" ? "Fix & Resubmit" : "Submit Work"}
+                </Link>
               </Button>
             )}
           </div>

@@ -2,6 +2,7 @@
 
 import React, { createContext, useContext, useEffect, useState } from "react";
 import { API_BASE_URL } from "@/lib/config";
+import { hardLogout } from "@/lib/hardLogout";
 
 type AuthContextType = {
   user: any;
@@ -10,6 +11,7 @@ type AuthContextType = {
   authReady: boolean;
   login: (email: string, password: string) => Promise<boolean>;
   logout: () => Promise<void>;
+  refreshUser: () => Promise<boolean>;
 };
 
 const AuthContext = createContext<AuthContextType | null>(null);
@@ -29,12 +31,28 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       },
     });
 
-    const json = await res.json();
-    if (json.success) {
-      setUser(json.data);
-      return true;
+    // 🔥 TOKEN EXPIRED
+    if (res.status === 401 || res.status === 403) {
+      hardLogout();
+      return false;
     }
-    return false;
+
+    const json = await res.json();
+
+    if (!json.success) {
+      hardLogout();
+      return false;
+    }
+
+    setUser(json.data);
+    return true;
+  };
+
+  /* ================= REFRESH USER (AFTER PAYMENT) ================= */
+
+  const refreshUser = async () => {
+    if (!accessToken) return false;
+    return await fetchProfile(accessToken);
   };
 
   /* ================= LOGIN ================= */
@@ -56,7 +74,12 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     }
 
     setAccessToken(json.data.accessToken);
-    await fetchProfile(json.data.accessToken);
+    // await fetchProfile(json.data.accessToken);
+    const ok = await fetchProfile(json.data.accessToken);
+    if (!ok) {
+      hardLogout();
+      return false;
+    }
 
     setIsLoading(false);
     setAuthReady(true);
@@ -91,6 +114,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         if (isMounted) {
           setUser(null);
           setAccessToken(null);
+          // hardLogout();
         }
 
       } finally {
@@ -120,8 +144,9 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 
     setUser(null);
     setAccessToken(null);
-    setAuthReady(true);
-    window.location.href = "/login";
+    hardLogout();
+    // setAuthReady(true);
+    // window.location.href = "/login";
   };
 
   return (
@@ -133,6 +158,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         authReady,
         login,
         logout,
+        refreshUser,
       }}
     >
       {children}
