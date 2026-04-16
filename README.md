@@ -54,10 +54,3 @@ pnpm dev
 ## 🌐 Deployment
 
 * Hosted on Vercel
-
----
-
-## 👨‍💻 Author
-
-Umang Sharma
-GitHub: https://github.com/iUmang24
