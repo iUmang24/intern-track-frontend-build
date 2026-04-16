@@ -7,18 +7,33 @@ import { TaskStatusBadge } from "@/components/task-status-badge";
 import type { Task } from "@/lib/data/tasks";
 import { Calendar, ArrowRight } from "lucide-react";
 
-interface TaskCardProps {
-  task: Task;
+export interface DashboardTask {
+  id: number;
+  week: number;
+  status: "open" | "submitted" | "reviewed" | "rejected" | "locked";
+  title: string;
+  description: string;
+  deadline: string;
+  score?: number;
 }
+
+interface TaskCardProps {
+  task: DashboardTask;
+}
+
+
 
 export function TaskCard({ task }: TaskCardProps) {
   const isAccessible = task.status !== "locked";
 
+  const canView = task.status !== "locked";
+  const canSubmit =
+    task.status === "open" || task.status === "rejected";
+
   return (
     <Card
-      className={`bg-card border-border transition-all ${
-        isAccessible ? "hover:border-primary/50" : "opacity-60"
-      }`}
+      className={`bg-card border-border transition-all ${isAccessible ? "hover:border-primary/50" : "opacity-60"
+        }`}
     >
       <CardContent className="p-5">
         <div className="flex items-start justify-between gap-4 mb-3">
@@ -42,10 +57,10 @@ export function TaskCard({ task }: TaskCardProps) {
             <span>Due: {new Date(task.deadline).toLocaleDateString()}</span>
           </div>
 
-          {isAccessible && (
+          {canView && (
             <Button variant="ghost" size="sm" asChild className="gap-1">
               <Link href={`/task/${task.id}`}>
-                View Task
+                {canSubmit ? "Open Task" : "View Task"}
                 <ArrowRight className="w-3.5 h-3.5" />
               </Link>
             </Button>

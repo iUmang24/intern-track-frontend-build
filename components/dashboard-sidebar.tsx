@@ -4,12 +4,14 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/lib/auth-context";
+import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import {
   LayoutDashboard,
   Users,
   Award,
   LogOut,
   X,
+  CreditCard,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
@@ -20,7 +22,8 @@ interface DashboardSidebarProps {
 
 const navItems = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
-  { href: "/peer-review", label: "Peer Review", icon: Users },
+  { href: "/profile", label: "Profile", icon: Users }, 
+  { href: "/payments", label: "Payments", icon: CreditCard }, 
   { href: "/certificate", label: "Certificate", icon: Award },
 ];
 
@@ -74,12 +77,27 @@ export function DashboardSidebar({ isOpen, onClose }: DashboardSidebarProps) {
 
           {/* User Info */}
           {user && (
-            <div className="p-4 border-b border-sidebar-border">
-              <div className="text-sm font-medium text-sidebar-foreground">
+            <div className="p-4 border-b border-sidebar-border text-center">
+              {/* Avatar */}
+              <Avatar className="h-16 w-16 mx-auto mb-3">
+                <AvatarFallback className="text-lg font-semibold">
+                  {user.full_name
+                    ?.trim()
+                    .split(/\s+/)          // handles multiple spaces safely
+                    .map((n: string) => n[0])
+                    .join("")
+                    .toUpperCase() || "U"}
+                </AvatarFallback>
+              </Avatar>
+
+              {/* Name */}
+              <div className="text-sm font-semibold text-sidebar-foreground">
                 {user.full_name}
               </div>
-              <div className="text-xs text-sidebar-foreground/60">
-                {user.program || user.email}
+
+              {/* Program / Email */}
+              <div className="text-xs text-sidebar-foreground/60 truncate">
+                {user.email}
               </div>
             </div>
           )}

@@ -1,13 +1,16 @@
 "use client";
 
-import { use } from "react";
+import { use, useEffect, useState } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { DashboardLayout } from "@/components/dashboard-layout";
 import { TaskStatusBadge } from "@/components/task-status-badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { tasks } from "@/lib/data/tasks";
+import { useAuth } from "@/lib/auth-context";
+import { API_BASE_URL } from "@/lib/config";
+import { hardLogout } from "@/lib/hardLogout";
+import { useRequireAuth } from "@/lib/useRequireAuth";
 import {
   ArrowLeft,
   Calendar,
@@ -22,10 +25,65 @@ interface TaskPageProps {
 
 export default function TaskPage({ params }: TaskPageProps) {
   const { taskId } = use(params);
-  const task = tasks.find((t) => t.id === taskId);
+  const { authReady, accessToken } = useAuth();
+
+  const [task, setTask] = useState<any>(null);
+  const [loading, setLoading] = useState(true);
+
+  const { canRender } = useRequireAuth();
+
+  if (!canRender) return null;
+
+  /* ================= FETCH TASK ================= */
+
+  useEffect(() => {
+    if (!authReady || !accessToken) return;
+
+    const fetchTask = async () => {
+      try {
+        const res = await fetch(
+          `${API_BASE_URL}/students/tasks/${taskId}`,
+          {
+            headers: {
+              Authorization: `Bearer ${accessToken}`,
+            },
+          }
+        );
+
+        // 🔥 TOKEN EXPIRED
+        if (res.status === 401 || res.status === 403) {
+          hardLogout();
+          return false;
+        }
+
+        if (!res.ok) {
+          setTask(null);
+          return;
+        }
+
+        const json = await res.json();
+
+        if (json.success) {
+          setTask(json.data);
+        } else {
+          setTask(null);
+        }
+      } catch (err) {
+        console.error("Task fetch error", err);
+        setTask(null);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchTask();
+  }, [authReady, accessToken, taskId]);
+
+  if (!canRender || loading) return null;
 
   if (!task) {
-    notFound();
+    hardLogout();
+    return false;
   }
 
   const isLocked = task.status === "locked";
@@ -47,9 +105,11 @@ export default function TaskPage({ params }: TaskPageProps) {
               <div className="w-16 h-16 bg-muted rounded-full flex items-center justify-center mx-auto mb-4">
                 <Lock className="w-8 h-8 text-muted-foreground" />
               </div>
-              <h2 className="text-xl font-semibold text-foreground mb-2">Task Locked</h2>
+              <h2 className="text-xl font-semibold text-foreground mb-2">
+                Task Locked
+              </h2>
               <p className="text-muted-foreground max-w-md mx-auto">
-                Complete the previous tasks and peer reviews to unlock this task.
+                Complete the previous tasks to unlock this task.
               </p>
             </CardContent>
           </Card>
@@ -64,25 +124,35 @@ export default function TaskPage({ params }: TaskPageProps) {
                   </span>
                   <TaskStatusBadge status={task.status} />
                 </div>
-                <h1 className="text-2xl sm:text-3xl font-bold text-foreground">{task.title}</h1>
+                <h1 className="text-2xl sm:text-3xl font-bold text-foreground">
+                  {task.title}
+                </h1>
+                <p className="text-muted-foreground mt-1">
+                  {task.description}
+                </p>
               </div>
-              {task.score !== undefined && (
-                <div className="text-right">
-                  <div className="text-3xl font-bold text-primary">{task.score}/10</div>
-                  <div className="text-sm text-muted-foreground">Your Score</div>
+              <div className="text-right">
+                <div className="text-3xl font-bold text-primary">
+                  {task.score ?? 0}/10
                 </div>
-              )}
+                <div className="text-sm text-muted-foreground">
+                  Your Score
+                </div>
+              </div>
             </div>
 
             {/* Deadline */}
             <div className="flex items-center gap-2 text-muted-foreground">
               <Calendar className="w-4 h-4" />
-              <span>Deadline: {new Date(task.deadline).toLocaleDateString("en-US", {
-                weekday: "long",
-                year: "numeric",
-                month: "long",
-                day: "numeric",
-              })}</span>
+              <span>
+                Deadline:{" "}
+                {new Date(task.deadline).toLocaleDateString("en-US", {
+                  weekday: "long",
+                  year: "numeric",
+                  month: "long",
+                  day: "numeric",
+                })}
+              </span>
             </div>
 
             {/* Description */}
@@ -91,13 +161,15 @@ export default function TaskPage({ params }: TaskPageProps) {
                 <CardTitle>Task Description</CardTitle>
               </CardHeader>
               <CardContent>
-                <div className="prose prose-invert max-w-none">
-                  {task.fullDescription.split("\n\n").map((paragraph, idx) => (
-                    <p key={idx} className="text-foreground/90 whitespace-pre-line mb-4 last:mb-0">
-                      {paragraph}
-                    </p>
-                  ))}
-                </div>
+                <div
+                  className="
+    prose prose-invert max-w-none
+    prose-ul:list-disc prose-ul:pl-6
+    prose-ol:list-decimal prose-ol:pl-6
+    prose-li:marker:text-muted-foreground
+  "
+                  dangerouslySetInnerHTML={{ __html: task.fullDescription }}
+                />
               </CardContent>
             </Card>
 
@@ -108,7 +180,7 @@ export default function TaskPage({ params }: TaskPageProps) {
               </CardHeader>
               <CardContent>
                 <ul className="space-y-2">
-                  {task.resources.map((resource) => (
+                  {task.resources.map((resource: any) => (
                     <li key={resource.url}>
                       <a
                         href={resource.url}
@@ -132,7 +204,7 @@ export default function TaskPage({ params }: TaskPageProps) {
               </CardHeader>
               <CardContent>
                 <ul className="space-y-3">
-                  {task.rubric.map((item, idx) => (
+                  {task.rubric.map((item: string, idx: number) => (
                     <li key={idx} className="flex items-start gap-3">
                       <CheckCircle className="w-5 h-5 text-muted-foreground shrink-0 mt-0.5" />
                       <span className="text-foreground/90">{item}</span>
@@ -142,35 +214,57 @@ export default function TaskPage({ params }: TaskPageProps) {
               </CardContent>
             </Card>
 
-            {/* Feedback (if reviewed) */}
-            {task.feedback && (
-              <Card className="bg-success/5 border-success/20">
-                <CardHeader>
-                  <CardTitle className="text-success">Peer Review Feedback</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <p className="text-foreground/90">{task.feedback}</p>
-                </CardContent>
-              </Card>
-            )}
+            {/* Feedback */}
+            <Card className="bg-muted/40 border-border">
+              <CardHeader>
+                <CardTitle>Feedback</CardTitle>
+              </CardHeader>
+              <CardContent>
+                {task.feedback ? (
+                  <div
+                    className={`rounded-md border p-4 ${task.status === "rejected"
+                      ? "border-destructive/30 bg-destructive/10"
+                      : "border-success/30 bg-success/10"
+                      }`}
+                  >
+                    <p
+                      className={`text-sm font-semibold mb-2 ${task.status === "rejected"
+                        ? "text-destructive"
+                        : "text-success"
+                        }`}
+                    >
+                      {/* {task.status === "rejected" ? "Feedback" : "Evaluation Result"} */}
+                    </p>
+
+                    <ul
+                      className={`list-disc pl-5 space-y-1 text-sm ${task.status === "rejected"
+                        ? "text-destructive"
+                        : "text-success"
+                        }`}
+                    >
+                      {task.feedback
+                        .replace("Verification failed:", "")
+                        .split(",")
+                        .map((msg: string, idx: number) => (
+                          <li key={idx}>{msg.trim()}</li>
+                        ))}
+                    </ul>
+                  </div>
+                ) : (
+                  <p className="text-sm text-muted-foreground">
+                    No feedback yet. Complete and submit the task to receive evaluation.
+                  </p>
+                )}
+              </CardContent>
+            </Card>
 
             {/* Actions */}
-            {task.status === "open" && (
-              <div className="flex gap-3">
-                <Button asChild size="lg" className="flex-1 sm:flex-none">
-                  <Link href={`/submit/${task.id}`}>Submit Work</Link>
-                </Button>
-              </div>
-            )}
-
-            {task.status === "submitted" && (
-              <Card className="bg-warning/5 border-warning/20">
-                <CardContent className="p-4">
-                  <p className="text-warning text-center">
-                    Your submission is pending peer review. Complete your peer reviews to help others!
-                  </p>
-                </CardContent>
-              </Card>
+            {(task.status === "open" || task.status === "rejected") && (
+              <Button asChild size="lg">
+                <Link href={`/submit/${task.id}`}>
+                  {task.status === "rejected" ? "Fix & Resubmit" : "Submit Work"}
+                </Link>
+              </Button>
             )}
           </div>
         )}
