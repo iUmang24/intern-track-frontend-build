@@ -1,30 +1,63 @@
-# InternTrack frontend build
+# InternTrack — Virtual Internship Platform
 
-*Automatically synced with your [v0.app](https://v0.app) deployments*
+**Live:** https://v0-intern-track-frontend-build.vercel.app
+**Repo:** https://github.com/iUmang24/intern-track-frontend-build
 
-[![Deployed on Vercel](https://img.shields.io/badge/Deployed%20on-Vercel-black?style=for-the-badge&logo=vercel)](https://vercel.com/2023pcecsumang176-7547s-projects/v0-intern-track-frontend-build)
-[![Built with v0](https://img.shields.io/badge/Built%20with-v0.app-black?style=for-the-badge)](https://v0.app/chat/kj0xHPFVTPJ)
+---
 
-## Overview
+## 🚀 Overview
 
-This repository will stay in sync with your deployed chats on [v0.app](https://v0.app).
-Any changes you make to your deployed app will be automatically pushed to this repository from [v0.app](https://v0.app).
+InternTrack is a **virtual internship platform** that enables students to gain real-world experience through **project-based learning, peer review, and verified certification** — without requiring industry connections.
 
-## Deployment
+---
 
-Your project is live at:
+## ✨ Key Features
 
-**[https://vercel.com/2023pcecsumang176-7547s-projects/v0-intern-track-frontend-build](https://vercel.com/2023pcecsumang176-7547s-projects/v0-intern-track-frontend-build)**
+* 📌 **8-week structured internship program** with real-world tasks
+* 🔄 **Peer-review system** (review 2 submissions to unlock next task)
+* 📊 **Progress dashboard** with weekly milestones
+* 🏆 **Verified certificate with final score**
+* ⚡ Fully **self-paced and mentor-free**
 
-## Build your app
+---
 
-Continue building your app on:
+## 🛠️ Tech Stack
 
-**[https://v0.app/chat/kj0xHPFVTPJ](https://v0.app/chat/kj0xHPFVTPJ)**
+* **Frontend:** Next.js 16, React 19, TypeScript
+* **Styling:** Tailwind CSS, shadcn/ui, Radix UI
+* **Forms:** React Hook Form + Zod
+* **Charts:** Recharts
+* **Deployment:** Vercel
 
-## How It Works
+---
 
-1. Create and modify your project using [v0.app](https://v0.app)
-2. Deploy your chats from the v0 interface
-3. Changes are automatically pushed to this repository
-4. Vercel deploys the latest version from this repository
+## 🧠 Architecture Highlights
+
+* RSC-first architecture (optimized SSR + minimal JS)
+* Type-safe forms with schema validation
+* Modular component system using shadcn/ui
+* Real-time analytics via Vercel
+
+---
+
+## ⚙️ Setup
+
+```bash
+git clone https://github.com/iUmang24/intern-track-frontend-build.git
+cd intern-track-frontend-build
+pnpm install
+pnpm dev
+```
+
+---
+
+## 🌐 Deployment
+
+* Hosted on Vercel
+
+---
+
+## 👨‍💻 Author
+
+Umang Sharma
+GitHub: https://github.com/iUmang24
